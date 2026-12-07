@@ -3,9 +3,10 @@ import { Suspense, useState, useEffect } from "react";
 import Link from "next/link";
 import Image from "next/image";
 import { useRouter } from "next/navigation";
-import { motion, AnimatePresence } from "framer-motion";
+import { motion } from "framer-motion";
 import { AlertCircle } from "lucide-react";
 import { SideRail } from "@/components/SideRail";
+import { ToolDiscovery } from "@/components/ToolDiscovery";
 import { SheetModal } from "@/components/ui/SheetModal";
 import { signIn, useSession } from "next-auth/react";
 import { getBackendUrl } from "@/lib/backendUrl";
@@ -157,6 +158,12 @@ function HomeContent() {
               <span className="font-semibold text-[15px] tracking-tight text-[#1E1B2E]">Share2Me</span>
             </Link>
 
+            {/* Mobile quick-tool discovery — sits in the header so it never
+                competes with the fixed-height hero or the bottom dock. */}
+            <div className="ml-auto flex min-w-0 max-w-[220px] flex-1 justify-end md:hidden">
+              <ToolDiscovery variant="chip" />
+            </div>
+
             {/* Auth buttons */}
             <div className="hidden md:flex items-center gap-3 ml-auto">
               {status === "loading" ? null : session ? (
@@ -267,6 +274,8 @@ function HomeContent() {
                   </a>
                 ))}
               </div>
+
+              <ToolDiscovery className="mt-3 sm:mt-4 max-w-[360px] hidden md:flex" />
             </div>
 
             {/* Right column — file-format icons orbiting the centered logo */}

@@ -1120,3 +1120,43 @@ The tool is wired end to end: pasted text is synthesised into a `File` client-si
 follows the same presign → R2 upload → enqueue → SSE → download path as every other
 server tool. Output is `tools/output/{jobId}.pdf` with `application/pdf`.
 
+---
+
+## 16. Tool discovery surface (2026-12-07)
+
+Goal: let visitors who never open `/tools` discover the catalogue without adding a
+banner, modal or ad-like interruption.
+
+Implementation:
+
+| Layer | Files |
+|---|---|
+| Shared discovery component | `frontend/src/components/ToolDiscovery.tsx` |
+| Homepage placement | `frontend/src/app/page.tsx` — compact header chip below `md`, richer card at `md+` |
+| Global placement | `frontend/src/components/SideRail.tsx` — rotating card inside the existing More Apps sheet |
+| Regression guard | `frontend/scripts/check-routing.mjs` — ready/non-AI filter, mount randomisation, homepage and More Apps wiring |
+
+Behaviour and guardrails:
+
+- Picks a random `phase: "ready"` tool from a non-AI pool after hydration; the first
+  render is deterministic so SSR and hydration match.
+- A shuffle button changes the recommendation without navigating.
+- The homepage chip occupies existing header space on phones, so the fixed-height hero
+  does not gain vertical overflow at 320×568. The richer card only appears at `md+`.
+- The More Apps sheet is scroll-bounded (`85dvh`) and its discovery link closes the sheet
+  before navigation.
+- No global theme tokens, ads, tool registry entries or backend routes were changed.
+
+Verification performed locally:
+
+- `npm run test:routing --prefix frontend` — pass, including new discovery assertions.
+- `npm run typecheck --prefix frontend` — pass.
+- `npm run build --prefix frontend` — pass.
+- `npx next lint` on the changed frontend files — pass.
+- Headless Chrome matrix at 320×568, 360×800, 375×667, 430×932, 640×800, 768×1024,
+  1024×768, 1280×720, 1440×900 and 1920×1080 — no clipped content, dock overlap,
+  horizontal overflow, console errors or page errors.
+- Verified shuffle changes the slug, reload re-randomises it, tool links navigate to
+  `/tools/{slug}`, and the More Apps recommendation works and closes correctly at
+  320×568, 375×667 and 1280×720.
+

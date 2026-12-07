@@ -3,6 +3,7 @@ import { useState } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { motion, AnimatePresence, MotionConfig } from "framer-motion";
+import { ToolDiscovery } from "@/components/ToolDiscovery";
 import {
   Home, Network, Inbox, Wrench, Coffee, Fingerprint, Tag, X,
   type LucideIcon,
@@ -230,7 +231,7 @@ function FolderOverlay({ folderId, onClose }: { folderId: string; onClose: () =>
       <motion.div
         layoutId={folderId}
         transition={{ type: "spring", bounce: 0.15, duration: 0.4 }}
-        className="relative flex flex-col gap-6 p-6 bg-white shadow-[0_-10px_40px_rgba(0,0,0,0.2)] rounded-t-[36px] sm:rounded-[36px] w-full sm:w-[320px] pb-12 sm:pb-6 will-change-transform"
+        className="relative flex flex-col gap-5 p-6 bg-white shadow-[0_-10px_40px_rgba(0,0,0,0.2)] rounded-t-[36px] sm:rounded-[36px] w-full sm:w-[340px] pb-12 sm:pb-6 max-h-[85dvh] overflow-y-auto will-change-transform"
         onClick={(e) => e.stopPropagation()}
       >
         <div className="flex justify-between items-center px-1">
@@ -268,6 +269,10 @@ function FolderOverlay({ folderId, onClose }: { folderId: string; onClose: () =>
               </button>
             );
           })}
+        </div>
+
+        <div className="border-t border-gray-100 pt-4">
+          <ToolDiscovery variant="folder" onNavigate={onClose} />
         </div>
       </motion.div>
     </motion.div>

@@ -87,6 +87,33 @@ assert.ok(
   "/send must redirect to the P2P workspace",
 );
 
+const toolDiscovery = readSrc("components/ToolDiscovery.tsx");
+assert.ok(
+  toolDiscovery.includes('tool.phase === "ready"') &&
+    toolDiscovery.includes('tool.category !== "ai"'),
+  "Tool discovery must only promote ready, non-AI tools",
+);
+assert.ok(
+  toolDiscovery.includes("data-tool-discovery"),
+  "Tool discovery needs a stable browser-test hook",
+);
+assert.ok(
+  toolDiscovery.includes("setTool(pickTool(DEFAULT_TOOL.slug))"),
+  "Tool discovery must randomise after hydration",
+);
+
+const homePage = readSrc("app/page.tsx");
+assert.ok(
+  homePage.includes("<ToolDiscovery"),
+  "The homepage must surface a rotating tool",
+);
+
+const sideRail = readSrc("components/SideRail.tsx");
+assert.ok(
+  sideRail.includes('<ToolDiscovery variant="folder"'),
+  "The global More Apps sheet must surface a rotating tool",
+);
+
 console.log(
-  `Routing checks passed (${redirects.length} redirects, ${sourceFiles.length} source files).`,
+  `Routing and tool-discovery checks passed (${redirects.length} redirects, ${sourceFiles.length} source files).`,
 );
