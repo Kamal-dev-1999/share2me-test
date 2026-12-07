@@ -297,11 +297,14 @@ export default function ToolsLanding() {
 
       {/* CATEGORY TABS */}
       <section className="w-full bg-background border-b border-hairline sticky top-0 z-40">
-        <div className="max-w-[1440px] mx-auto px-5 md:px-8 lg:px-12 py-3 overflow-x-auto scrollbar-hide">
-          <div className="flex items-center gap-2 min-w-max">
-            <FilterChip active={filter === "all"} onClick={() => setFilter("all")}>
-              All Tools <span className="ml-2 text-ink/60">{CORE_TOOLS.length}</span>
-            </FilterChip>
+        <div className="max-w-[1440px] mx-auto px-5 md:px-8 lg:px-12 py-3">
+          <div className="flex flex-wrap items-center gap-2">
+            <FilterChip
+              active={filter === "all"}
+              onClick={() => setFilter("all")}
+              label="All Tools"
+              count={CORE_TOOLS.length}
+            />
             {TOOL_CATEGORIES.map((c) => {
               const count = CORE_TOOLS.filter((t) => t.category === c.key).length;
               if (count === 0) return null;
@@ -310,9 +313,9 @@ export default function ToolsLanding() {
                   key={c.key}
                   active={filter === c.key}
                   onClick={() => setFilter(c.key)}
-                >
-                  {c.label} <span className="ml-2 text-ink/60">{count}</span>
-                </FilterChip>
+                  label={c.label}
+                  count={count}
+                />
               );
             })}
           </div>
@@ -386,19 +389,24 @@ export default function ToolsLanding() {
 }
 
 function FilterChip({
-  active, onClick, children,
-}: { active: boolean; onClick: () => void; children: React.ReactNode }) {
+  active, onClick, label, count,
+}: { active: boolean; onClick: () => void; label: string; count?: number }) {
   return (
     <button
       suppressHydrationWarning
       onClick={onClick}
-      className={`shrink-0 text-[13px] font-bold rounded-full px-4 py-1.5 transition-all ${
+      className={`shrink-0 inline-flex items-center text-[12.5px] font-bold rounded-full px-3.5 py-1.5 transition-all ${
         active
           ? "bg-black text-white shadow-sm"
           : "bg-surface border border-hairline text-on-surface hover:border-black hover:bg-surface-container"
       }`}
     >
-      {children}
+      <span>{label}</span>
+      {typeof count === "number" && (
+        <span className={`ml-1.5 font-semibold ${active ? "text-white/75" : "text-ink/60"}`}>
+          {count}
+        </span>
+      )}
     </button>
   );
 }
