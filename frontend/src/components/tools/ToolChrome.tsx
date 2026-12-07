@@ -8,16 +8,20 @@ import { useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { ArrowLeft, ChevronRight, Upload } from "lucide-react";
-import type { PdfTool } from "@/lib/pdfTools";
+import { categoryLabel, type PdfTool } from "@/lib/pdfTools";
 
-const CATEGORY_LABELS: Record<string, string> = {
-  organize: "Organize",
-  "convert-to-pdf": "Convert to PDF",
-  "convert-from-pdf": "Convert from PDF",
-  edit: "Edit",
-  security: "Security",
-  optimize: "Optimize",
-  ai: "AI & Capture",
+const CATEGORY_STYLES: Record<string, { bg: string; shadow: string }> = {
+  images: { bg: "bg-gradient-to-br from-pink-500 via-rose-500 to-orange-500", shadow: "shadow-[0_8px_20px_-4px_rgba(244,63,94,0.45)]" },
+  files: { bg: "bg-gradient-to-br from-amber-500 via-orange-500 to-red-500", shadow: "shadow-[0_8px_20px_-4px_rgba(245,158,11,0.45)]" },
+  security: { bg: "bg-gradient-to-br from-emerald-500 via-teal-600 to-cyan-700", shadow: "shadow-[0_8px_20px_-4px_rgba(16,185,129,0.45)]" },
+  media: { bg: "bg-gradient-to-br from-violet-500 via-purple-600 to-indigo-700", shadow: "shadow-[0_8px_20px_-4px_rgba(139,92,246,0.45)]" },
+  business: { bg: "bg-gradient-to-br from-blue-600 via-indigo-600 to-slate-800", shadow: "shadow-[0_8px_20px_-4px_rgba(37,99,235,0.45)]" },
+  data: { bg: "bg-gradient-to-br from-teal-500 via-emerald-600 to-green-700", shadow: "shadow-[0_8px_20px_-4px_rgba(20,184,166,0.45)]" },
+  text: { bg: "bg-gradient-to-br from-slate-600 via-zinc-700 to-neutral-800", shadow: "shadow-[0_8px_20px_-4px_rgba(71,85,105,0.45)]" },
+  developer: { bg: "bg-gradient-to-br from-sky-500 via-blue-600 to-indigo-700", shadow: "shadow-[0_8px_20px_-4px_rgba(14,165,233,0.45)]" },
+  design: { bg: "bg-gradient-to-br from-fuchsia-500 via-purple-600 to-pink-600", shadow: "shadow-[0_8px_20px_-4px_rgba(217,70,239,0.45)]" },
+  utilities: { bg: "bg-gradient-to-br from-cyan-500 via-teal-500 to-blue-600", shadow: "shadow-[0_8px_20px_-4px_rgba(6,182,212,0.45)]" },
+  social: { bg: "bg-gradient-to-br from-rose-500 via-pink-500 to-fuchsia-600", shadow: "shadow-[0_8px_20px_-4px_rgba(236,72,153,0.45)]" },
 };
 
 const TOOL_3D_STYLES: Record<string, { bg: string; shadow: string }> = {
@@ -36,7 +40,7 @@ const DEFAULT_3D_STYLE = {
 
 export function ToolChrome({ tool, children }: { tool: PdfTool; children: React.ReactNode }) {
   const router = useRouter();
-  const style3D = TOOL_3D_STYLES[tool.slug] || DEFAULT_3D_STYLE;
+  const style3D = TOOL_3D_STYLES[tool.slug] || CATEGORY_STYLES[tool.category] || DEFAULT_3D_STYLE;
 
   return (
     <div className="min-h-screen bg-background flex flex-col text-on-surface font-body">
@@ -52,7 +56,7 @@ export function ToolChrome({ tool, children }: { tool: PdfTool; children: React.
           <Link href="/tools" className="font-medium hover:text-on-surface ml-1">All Tools</Link>
           <ChevronRight className="w-3 h-3" strokeWidth={2} />
           <Link href={`/tools?category=${tool.category}`} className="hover:text-on-surface">
-            {CATEGORY_LABELS[tool.category] ?? tool.category}
+            {categoryLabel(tool.category)}
           </Link>
           <ChevronRight className="w-3 h-3" strokeWidth={2} />
           <span className="text-on-surface font-medium">{tool.title}</span>

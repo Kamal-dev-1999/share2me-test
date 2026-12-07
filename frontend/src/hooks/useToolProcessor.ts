@@ -425,8 +425,10 @@ export function useToolProcessor(slug: string): UseToolProcessorReturn {
       };
       worker.addEventListener("error", errorHandler);
 
-      // Post message to worker — transfer buffers for zero-copy performance
-      worker.postMessage({ type: "PROCESS", requestId, slug, buffers, config }, buffers);
+      // Post message to worker — resolve engineSlug (for preset routes) and merge preset defaults
+      const workerSlug = toolInfo?.engineSlug || slug;
+      const mergedConfig = toolInfo?.preset ? { ...toolInfo.preset, ...config } : config;
+      worker.postMessage({ type: "PROCESS", requestId, slug: workerSlug, buffers, config: mergedConfig }, buffers);
     },
     [slug, isWorkerSupported, getWorker]
   );

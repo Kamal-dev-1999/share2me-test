@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { motion } from "framer-motion";
@@ -15,7 +15,22 @@ import {
 
 type CategoryFilter = "all" | ToolCategory;
 
-const READY_COUNT = PDF_TOOLS.filter((t) => t.phase === "ready").length;
+const CORE_TOOLS = PDF_TOOLS.filter((t) => !t.isPreset);
+const READY_COUNT = CORE_TOOLS.filter((t) => t.phase === "ready").length;
+
+const CATEGORY_3D_STYLES: Record<string, { bg: string; shadow: string; text: string }> = {
+  images: { bg: "bg-gradient-to-br from-pink-500 via-rose-500 to-orange-500", shadow: "shadow-[0_8px_20px_-4px_rgba(244,63,94,0.45)]", text: "text-white" },
+  files: { bg: "bg-gradient-to-br from-amber-500 via-orange-500 to-red-500", shadow: "shadow-[0_8px_20px_-4px_rgba(245,158,11,0.45)]", text: "text-white" },
+  security: { bg: "bg-gradient-to-br from-emerald-500 via-teal-600 to-cyan-700", shadow: "shadow-[0_8px_20px_-4px_rgba(16,185,129,0.45)]", text: "text-white" },
+  media: { bg: "bg-gradient-to-br from-violet-500 via-purple-600 to-indigo-700", shadow: "shadow-[0_8px_20px_-4px_rgba(139,92,246,0.45)]", text: "text-white" },
+  business: { bg: "bg-gradient-to-br from-blue-600 via-indigo-600 to-slate-800", shadow: "shadow-[0_8px_20px_-4px_rgba(37,99,235,0.45)]", text: "text-white" },
+  data: { bg: "bg-gradient-to-br from-teal-500 via-emerald-600 to-green-700", shadow: "shadow-[0_8px_20px_-4px_rgba(20,184,166,0.45)]", text: "text-white" },
+  text: { bg: "bg-gradient-to-br from-slate-600 via-zinc-700 to-neutral-800", shadow: "shadow-[0_8px_20px_-4px_rgba(71,85,105,0.45)]", text: "text-white" },
+  developer: { bg: "bg-gradient-to-br from-sky-500 via-blue-600 to-indigo-700", shadow: "shadow-[0_8px_20px_-4px_rgba(14,165,233,0.45)]", text: "text-white" },
+  design: { bg: "bg-gradient-to-br from-fuchsia-500 via-purple-600 to-pink-600", shadow: "shadow-[0_8px_20px_-4px_rgba(217,70,239,0.45)]", text: "text-white" },
+  utilities: { bg: "bg-gradient-to-br from-cyan-500 via-teal-500 to-blue-600", shadow: "shadow-[0_8px_20px_-4px_rgba(6,182,212,0.45)]", text: "text-white" },
+  social: { bg: "bg-gradient-to-br from-rose-500 via-pink-500 to-fuchsia-600", shadow: "shadow-[0_8px_20px_-4px_rgba(236,72,153,0.45)]", text: "text-white" },
+};
 
 // Vibrant 3D Icon styling per tool
 const TOOL_3D_STYLES: Record<string, { bg: string; shadow: string; text: string }> = {
@@ -174,12 +189,30 @@ const DEFAULT_3D_STYLE = {
 export default function ToolsLanding() {
   const [filter, setFilter] = useState<CategoryFilter>("all");
   const [query, setQuery] = useState("");
+  const searchRef = useRef<HTMLInputElement>(null);
+
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    const cat = new URLSearchParams(window.location.search).get("category") as ToolCategory | null;
+    if (cat && TOOL_CATEGORIES.some((c) => c.key === cat)) {
+      setFilter(cat);
+    }
+    const onKeyDown = (e: KeyboardEvent) => {
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k") {
+        e.preventDefault();
+        searchRef.current?.focus();
+      }
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, []);
 
   const visibleTools = useMemo(() => {
     const q = query.trim().toLowerCase();
 
     return PDF_TOOLS.filter((t) => {
-      // If user typed a search query, search globally across all categories
+      // Hide preset shortcuts in the default grid unless user actively searches
+      if (!q && t.isPreset) return false;
       if (!q && filter !== "all" && t.category !== filter) return false;
 
       if (q) {
@@ -188,47 +221,11 @@ export default function ToolsLanding() {
         const slugMatch = t.slug.toLowerCase().replace(/-/g, " ").includes(q);
         const tagMatch = t.tag ? t.tag.toLowerCase().includes(q) : false;
         const catMatch = categoryLabel(t.category).toLowerCase().includes(q);
-
-        // Extended keyword aliases
-        const aliases: Record<string, string[]> = {
-          "bg-remover": ["background", "remove", "remover", "bg", "photo", "image", "transparent", "png", "ai", "cutout"],
-          "sign-pdf": ["signature", "sign", "draw", "autograph", "stamp"],
-          "jpg-to-pdf": ["image", "photo", "picture", "jpeg", "png", "convert"],
-          "pdf-to-jpg": ["extract", "image", "photo", "picture", "jpeg", "png"],
-          "word-to-pdf": ["doc", "docx", "microsoft word", "office"],
-          "pdf-to-word": ["doc", "docx", "microsoft word", "office", "convert"],
-          "excel-to-pdf": ["xls", "xlsx", "spreadsheet", "sheet"],
-          "pdf-to-excel": ["xls", "xlsx", "spreadsheet", "sheet", "table"],
-          "powerpoint-to-pdf": ["ppt", "pptx", "slides", "presentation"],
-          "pdf-to-powerpoint": ["ppt", "pptx", "slides", "presentation"],
-          "compress-pdf": ["reduce", "shrink", "size", "optimize", "smaller"],
-          "merge-pdf": ["combine", "join", "concat", "together"],
-          "split-pdf": ["extract", "separate", "cut", "divide"],
-          "markdown-to-pdf": ["md", "markdown", "text", "readme", "notes", "docs", "paste"],
-          "protect-pdf": ["lock", "password", "encrypt", "secure"],
-          "unlock-pdf": ["decrypt", "password", "remove password"],
-        };
-
-        const toolAliases = aliases[t.slug] || [];
-        const aliasMatch = toolAliases.some((alias) => alias.includes(q) || q.includes(alias));
+        const toolAliases = t.aliases || [];
+        const aliasMatch = toolAliases.some((alias) => alias.toLowerCase().includes(q) || q.includes(alias.toLowerCase()));
 
         if (!titleMatch && !descMatch && !slugMatch && !tagMatch && !catMatch && !aliasMatch) {
           return false;
-        }
-
-        // If a category tab is selected but search returns matches elsewhere, fallback to global match
-        if (filter !== "all" && t.category !== filter) {
-          const matchesCurrentCategory = PDF_TOOLS.some(
-            (item) => item.category === filter && (
-              item.title.toLowerCase().includes(q) ||
-              item.description.toLowerCase().includes(q) ||
-              item.slug.toLowerCase().includes(q) ||
-              (aliases[item.slug] && aliases[item.slug].some((a) => a.includes(q)))
-            )
-          );
-          if (matchesCurrentCategory) {
-            return false;
-          }
         }
       }
       return true;
@@ -249,13 +246,13 @@ export default function ToolsLanding() {
                   {READY_COUNT} tools ready
                 </span>
                 <span className="text-[12px] text-on-surface-variant">·</span>
-                <span className="text-[12px] text-on-surface-variant">{PDF_TOOLS.length - READY_COUNT} more incoming</span>
+                <span className="text-[12px] text-on-surface-variant">All outputs share directly via P2P & Print Shop</span>
               </div>
               <h1 className="text-[26px] md:text-[32px] font-semibold text-on-surface leading-tight tracking-tight">
-                PDF & AI Tools
+                File, PDF &amp; Studio Tools
               </h1>
-              <p className="text-[13px] md:text-[14px] text-on-surface-variant mt-1 max-w-[560px]">
-                Merge, split, compress, sign, remove background with AI — fast, secure, browser-native.
+              <p className="text-[13px] md:text-[14px] text-on-surface-variant mt-1 max-w-[640px]">
+                PDFs, images, ZIP archives, encryption, screen &amp; audio capture, QR codes, invoices, CSV/JSON &amp; dev utilities — fast, private, browser-native.
               </p>
             </div>
             <div className="flex flex-wrap items-center gap-2">
@@ -272,6 +269,7 @@ export default function ToolsLanding() {
                 <Search className="w-5 h-5 text-on-surface-variant" strokeWidth={2.2} />
               </div>
               <input
+                ref={searchRef}
                 id="tools-search"
                 name="search"
                 suppressHydrationWarning
@@ -280,7 +278,7 @@ export default function ToolsLanding() {
                 maxLength={100}
                 value={query}
                 onChange={(e) => setQuery(e.target.value)}
-                placeholder="Search tools — bg remover, sign pdf, merge, compress, word…"
+                placeholder="Search 85+ tools — zip, encrypt, image compress, qr, n-up pdf, invoice, screen record… (Ctrl+K)"
                 className="flex-1 bg-transparent border-none py-3.5 pr-4 text-base font-medium text-ink placeholder:text-outline focus:outline-none focus:ring-0 w-full min-w-0"
               />
               {query && (
@@ -302,10 +300,11 @@ export default function ToolsLanding() {
         <div className="max-w-[1440px] mx-auto px-5 md:px-8 lg:px-12 py-3 overflow-x-auto scrollbar-hide">
           <div className="flex items-center gap-2 min-w-max">
             <FilterChip active={filter === "all"} onClick={() => setFilter("all")}>
-              All Tools <span className="ml-2 text-ink/60">{PDF_TOOLS.length}</span>
+              All Tools <span className="ml-2 text-ink/60">{CORE_TOOLS.length}</span>
             </FilterChip>
             {TOOL_CATEGORIES.map((c) => {
-              const count = PDF_TOOLS.filter((t) => t.category === c.key).length;
+              const count = CORE_TOOLS.filter((t) => t.category === c.key).length;
+              if (count === 0) return null;
               return (
                 <FilterChip
                   key={c.key}
@@ -408,7 +407,7 @@ function ToolCard({ tool, index }: { tool: PdfTool; index: number }) {
   const router = useRouter();
   const isReady = tool.phase === "ready";
   const Icon = tool.icon;
-  const style3D = TOOL_3D_STYLES[tool.slug] || DEFAULT_3D_STYLE;
+  const style3D = TOOL_3D_STYLES[tool.slug] || CATEGORY_3D_STYLES[tool.category] || DEFAULT_3D_STYLE;
 
   const inner = (
     <motion.div

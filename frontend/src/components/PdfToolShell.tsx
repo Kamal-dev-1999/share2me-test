@@ -12,15 +12,15 @@
  *   This component doesn't change.
  */
 
-import { useState, useRef, useCallback } from "react";
+import { useState, useRef, useCallback, useEffect } from "react";
 import Link from "next/link";
 import { motion, AnimatePresence } from "framer-motion";
 import {
   ArrowLeft, ChevronRight, Upload, X, FileText,
   Sparkles, ShieldCheck, Loader2, AlertCircle, Cloud,
 } from "lucide-react";
-import type { PdfTool } from "@/lib/pdfTools";
-import { categoryLabel } from "@/lib/pdfTools";
+import { categoryLabel, getToolBySlug, type PdfTool } from "@/lib/pdfTools";
+import { loadToolOutput, saveToolOutput } from "@/lib/toolOutputStore";
 import { useRouter } from "next/navigation";
 import { useToolProcessor } from "@/hooks/useToolProcessor";
 import { ActionPanel } from "@/components/tools/ActionPanel";
@@ -116,7 +116,6 @@ export function PdfToolShell({
       const valid = list.filter((f) => matchesAccept(f, tool.accept));
 
       if (valid.length < list.length) {
-        // Silently skip invalid files — could show a toast here
         console.warn("[PdfToolShell] Some files were skipped due to invalid type.");
       }
 
@@ -125,6 +124,19 @@ export function PdfToolShell({
     },
     [multiple, tool.accept, reset]
   );
+
+  // Auto-load chained output when navigated from ActionPanel ("Apply another tool")
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    const params = new URLSearchParams(window.location.search);
+    if (params.get("source") === "tool") {
+      loadToolOutput().then((chainedFile) => {
+        if (chainedFile && matchesAccept(chainedFile, tool.accept)) {
+          setFiles([chainedFile]);
+        }
+      }).catch(() => {});
+    }
+  }, [tool.accept]);
 
   const removeFile = useCallback((index: number) => {
     setFiles((prev) => prev.filter((_, i) => i !== index));
@@ -140,12 +152,15 @@ export function PdfToolShell({
   const handleProcess = useCallback(async () => {
     if (allowTextInput && inputMode === "text" && textInput.trim()) {
       const source = textInput.trim();
-      const file = new File([source], nameFromText(source), { type: "text/markdown" });
+      const isPlain = tool.slug === "text-to-pdf";
+      const file = isPlain
+        ? new File([source], "notes.txt", { type: "text/plain" })
+        : new File([source], nameFromText(source), { type: "text/markdown" });
       await process([file], toolConfig);
       return;
     }
     await process(files, toolConfig);
-  }, [allowTextInput, inputMode, textInput, files, process, toolConfig]);
+  }, [allowTextInput, inputMode, textInput, files, process, toolConfig, tool.slug]);
 
   // ── Reset all ─────────────────────────────────────────────────────────────
 
@@ -284,7 +299,9 @@ export function PdfToolShell({
                                 : "bg-surface text-on-surface-variant hover:bg-surface-container"
                             }`}
                           >
-                            {mode === "file" ? "Upload .md file" : "Paste Markdown"}
+                            {mode === "file"
+                              ? tool.slug === "text-to-pdf" ? "Upload .txt file" : "Upload .md file"
+                              : tool.slug === "text-to-pdf" ? "Paste plain text" : "Paste Markdown"}
                           </button>
                         ))}
                       </div>
@@ -516,19 +533,69 @@ export function PdfToolShell({
         </div>
       </footer>
 
-      {/* Chain Tool Picker — placeholder, will be a modal in Phase 6 */}
-      {showChainPicker && (
-        <div className="fixed inset-0 bg-ink/50 backdrop-blur-sm z-50 flex items-center justify-center p-4">
-          <div className="bg-surface border-2 border-ink rounded-2xl p-6 max-w-sm w-full">
-            <p className="text-[15px] font-semibold text-on-surface">Apply Another Tool</p>
-            <p className="text-sm text-on-surface-variant mt-1">
-              Tool chaining is coming in Phase 6. For now, download your file and re-upload it to a new tool.
-            </p>
+      {/* Chain Tool Picker */}
+      {showChainPicker && output && (
+        <div
+          className="fixed inset-0 bg-ink/50 backdrop-blur-sm z-50 flex items-center justify-center p-4"
+          onClick={(e) => { if (e.target === e.currentTarget) setShowChainPicker(false); }}
+        >
+          <div className="bg-white border border-[#E1E3E5] rounded-2xl p-6 max-w-md w-full shadow-2xl space-y-4">
+            <div className="flex items-center justify-between">
+              <div>
+                <p className="text-[16px] font-bold text-[#111]">Apply Another Tool</p>
+                <p className="text-xs text-[#5F6368] mt-0.5 truncate max-w-[300px]">
+                  Continue directly with {output.filename}
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setShowChainPicker(false)}
+                className="w-8 h-8 rounded-lg border border-[#E1E3E5] flex items-center justify-center hover:bg-[#F7F8F8]"
+                aria-label="Close"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+            <div className="grid grid-cols-1 gap-2 max-h-[320px] overflow-y-auto">
+              {(output.mimeType === "application/pdf"
+                ? ["compress-pdf", "pdf-n-up", "pdf-booklet", "watermark-pdf", "page-numbers", "protect-pdf", "sign-pdf", "pdf-remove-metadata", "encrypt-file", "zip-create"]
+                : output.mimeType.startsWith("image/")
+                ? ["image-compress", "image-convert", "image-resize", "exif-remover", "jpg-to-pdf", "encrypt-file", "zip-create"]
+                : ["encrypt-file", "zip-create", "file-hash", "file-inspector"]
+              )
+                .filter((s) => s !== tool.slug)
+                .map((nextSlug) => getToolBySlug(nextSlug))
+                .filter((t): t is PdfTool => Boolean(t))
+                .map((nextTool) => {
+                  const NextIcon = nextTool.icon;
+                  return (
+                    <button
+                      key={nextTool.slug}
+                      type="button"
+                      onClick={async () => {
+                        await saveToolOutput(output);
+                        setShowChainPicker(false);
+                        router.push(`/tools/${nextTool.slug}?source=tool`);
+                      }}
+                      className="flex items-center gap-3 p-3 rounded-xl border border-[#E1E3E5] hover:border-[#111] hover:bg-[#F7F8F8] text-left transition-all"
+                    >
+                      <div className="w-9 h-9 rounded-lg bg-[#111] text-white flex items-center justify-center shrink-0">
+                        <NextIcon className="w-4 h-4" />
+                      </div>
+                      <div className="min-w-0 flex-1">
+                        <p className="text-sm font-semibold text-[#111] truncate">{nextTool.title}</p>
+                        <p className="text-[11px] text-[#5F6368] truncate">{nextTool.description}</p>
+                      </div>
+                    </button>
+                  );
+                })}
+            </div>
             <button
+              type="button"
               onClick={() => setShowChainPicker(false)}
-              className="btn-brutalist mt-4 w-full"
+              className="btn-brutalist-ghost w-full"
             >
-              Close
+              Cancel
             </button>
           </div>
         </div>

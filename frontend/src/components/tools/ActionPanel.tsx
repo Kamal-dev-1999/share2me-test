@@ -53,14 +53,22 @@ function compressionRatio(input: number, output: number): number | null {
 // Preview Sub-components
 // ─────────────────────────────────────────────────────────────────────────────
 
-function TextPreview({ objectUrl }: { objectUrl: string }) {
+function TextPreview({ objectUrl, mimeType, filename }: { objectUrl: string; mimeType: string; filename: string }) {
   const [text, setText] = useState<string>("");
   useEffect(() => {
     fetch(objectUrl)
       .then((r) => r.text())
-      .then(setText)
+      .then((raw) => {
+        if (mimeType === "application/json" || filename.endsWith(".json")) {
+          try {
+            setText(JSON.stringify(JSON.parse(raw), null, 2));
+            return;
+          } catch {}
+        }
+        setText(raw.slice(0, 200000));
+      })
       .catch(() => setText("Could not load text."));
-  }, [objectUrl]);
+  }, [objectUrl, mimeType, filename]);
 
   return (
     <div className="h-full overflow-auto p-6">
@@ -80,6 +88,61 @@ function TextPreview({ objectUrl }: { objectUrl: string }) {
       >
         {text || "Loading…"}
       </pre>
+    </div>
+  );
+}
+
+function ZipPreview({ blob }: { blob: Blob }) {
+  const [entries, setEntries] = useState<{ name: string; size: number; dir: boolean }[] | null>(null);
+  const [err, setErr] = useState<string | null>(null);
+
+  useEffect(() => {
+    let cancelled = false;
+    import("jszip")
+      .then(async ({ default: JSZip }) => {
+        const zip = await JSZip.loadAsync(blob);
+        const list: { name: string; size: number; dir: boolean }[] = [];
+        zip.forEach((relativePath, entry) => {
+          // eslint-disable-next-line @typescript-eslint/no-explicit-any
+          const uncompressedSize = (entry as any)._data?.uncompressedSize ?? 0;
+          list.push({ name: relativePath, size: uncompressedSize, dir: entry.dir });
+        });
+        if (!cancelled) setEntries(list);
+      })
+      .catch(() => {
+        if (!cancelled) setErr("Could not inspect ZIP archive contents.");
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [blob]);
+
+  if (err) return <div className="flex items-center justify-center h-full text-sm text-rose-600">{err}</div>;
+  if (!entries) {
+    return (
+      <div className="flex items-center justify-center h-full gap-2 text-sm text-[#5F6368]">
+        <Loader2 className="w-5 h-5 animate-spin" /> Inspecting archive…
+      </div>
+    );
+  }
+
+  return (
+    <div className="h-full overflow-auto p-6">
+      <div className="bg-white rounded-xl border border-[#E1E3E5] overflow-hidden">
+        <div className="px-4 py-2.5 bg-[#F7F8F8] border-b border-[#E1E3E5] text-xs font-semibold text-[#5F6368]">
+          Archive Contents ({entries.filter((e) => !e.dir).length} files)
+        </div>
+        <div className="divide-y divide-[#E1E3E5]">
+          {entries.slice(0, 200).map((e) => (
+            <div key={e.name} className="flex items-center justify-between px-4 py-2 text-xs">
+              <span className="font-mono text-[#111] truncate pr-4">
+                {e.dir ? `📁 ${e.name}` : `📄 ${e.name}`}
+              </span>
+              {!e.dir && <span className="text-[#5F6368] shrink-0">{formatSize(e.size)}</span>}
+            </div>
+          ))}
+        </div>
+      </div>
     </div>
   );
 }
@@ -211,10 +274,19 @@ function PreviewModal({ output, onClose }: { output: ProcessedOutput; onClose: (
 
   const isImage = output.mimeType.startsWith("image/");
   const isPdf = output.mimeType === "application/pdf";
+  const isAudio = output.mimeType.startsWith("audio/");
+  const isVideo = output.mimeType.startsWith("video/");
+  const isZip =
+    output.mimeType === "application/zip" ||
+    output.mimeType === "application/x-zip-compressed" ||
+    output.filename.toLowerCase().endsWith(".zip");
+  const isEncrypted = output.filename.toLowerCase().endsWith(".enc");
   const isText =
-    output.mimeType === "text/plain" ||
-    output.mimeType === "text/markdown" ||
-    output.filename.endsWith(".md");
+    output.mimeType.startsWith("text/") ||
+    output.mimeType === "application/json" ||
+    output.mimeType === "application/sql" ||
+    output.mimeType === "application/xml" ||
+    /\.(md|txt|json|csv|tsv|sql|xml|yaml|yml|html|htm|tex|log|pem|pub)$/i.test(output.filename);
   const isOffice =
     [
       "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
@@ -305,8 +377,31 @@ function PreviewModal({ output, onClose }: { output: ProcessedOutput; onClose: (
                 className="max-w-full max-h-full object-contain rounded-xl shadow-lg"
               />
             </div>
+          ) : isAudio ? (
+            <div className="flex flex-col items-center justify-center h-full gap-4 p-8">
+              <div className="bg-white border border-[#E1E3E5] rounded-2xl p-6 w-full max-w-md shadow-sm text-center space-y-4">
+                <p className="text-sm font-semibold text-[#111] truncate">{output.filename}</p>
+                <audio controls src={objectUrl} className="w-full" />
+              </div>
+            </div>
+          ) : isVideo ? (
+            <div className="flex items-center justify-center h-full p-4 bg-black/90">
+              <video controls playsInline src={objectUrl} className="max-w-full max-h-full rounded-lg" />
+            </div>
+          ) : isZip ? (
+            <ZipPreview blob={output.blob} />
+          ) : isEncrypted ? (
+            <div className="flex flex-col items-center justify-center h-full gap-4 p-8">
+              <div className="bg-white border border-[#E1E3E5] rounded-2xl p-6 text-center max-w-md space-y-2 shadow-sm">
+                <div className="text-3xl">🔒</div>
+                <p className="text-base font-bold text-[#111]">AES-256-GCM Encrypted File</p>
+                <p className="text-xs text-[#5F6368]">
+                  Encrypted locally with PBKDF2-SHA256 + AES-256-GCM. Only someone with your passphrase can decrypt it using Share2Me&apos;s Decrypt File tool.
+                </p>
+              </div>
+            </div>
           ) : isText ? (
-            <TextPreview objectUrl={objectUrl} />
+            <TextPreview objectUrl={objectUrl} mimeType={output.mimeType} filename={output.filename} />
           ) : isOffice ? (
             <div className="flex flex-col items-center justify-center h-full gap-4 p-8">
               <div
