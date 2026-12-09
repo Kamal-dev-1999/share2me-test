@@ -7,7 +7,7 @@ import {
   Download, Loader2, Sparkles, Building2, Phone, ArrowLeft, X
 } from "lucide-react";
 import confetti from "canvas-confetti";
-import { getBackendUrl } from "@/lib/backendUrl";
+import { getBackendUrl, getAgentServerUrl } from "@/lib/backendUrl";
 import { AnimatedCopyIcon } from "@/components/ui/AnimatedCopyIcon";
 
 interface UserProfile {
@@ -91,9 +91,9 @@ export function VendorOnboardingWizard({
           const res = await fetch('http://127.0.0.1:13337/auth', {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ 
-              token: agentToken, 
-              serverUrl: getBackendUrl() 
+            body: JSON.stringify({
+              token: agentToken,
+              serverUrl: getAgentServerUrl(),
             })
           });
           if (res.ok) {

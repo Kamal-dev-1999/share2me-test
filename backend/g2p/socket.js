@@ -79,16 +79,17 @@ function attachG2PSockets(io, metrics, bannedIPs) {
     });
 
     // ── agent:authenticate ────────────────────────────────────────────────────
-    socket.on('agent:authenticate', async ({ token }, cb) => {
+    socket.on('agent:authenticate', async ({ token } = {}, cb) => {
       try {
-        if (!token) return cb?.({ error: 'invalid_token' });
+        const cleanToken = typeof token === 'string' ? token.trim() : '';
+        if (!cleanToken || !UUID_RE.test(cleanToken)) return cb?.({ error: 'invalid_token' });
         
         if (agentJoinLimiter.isRateLimited(ip)) {
           metrics.rateLimitHits++;
           return cb?.({ error: 'rate_limited' });
         }
 
-        const res = await query('SELECT id FROM vendors WHERE print_agent_token = $1', [token]);
+        const res = await query('SELECT id FROM vendors WHERE print_agent_token = $1', [cleanToken]);
         if (res.rows.length === 0) {
           return cb?.({ error: 'invalid_token' });
         }

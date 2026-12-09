@@ -1,8 +1,8 @@
 import React, { useState, useEffect, useRef } from "react";
-import { motion, AnimatePresence } from "framer-motion";
+import { motion } from "framer-motion";
 import { X, Check, Copy, Loader2, Download, Settings } from "lucide-react";
 import confetti from "canvas-confetti";
-import { getBackendUrl } from "@/lib/backendUrl";
+import { getBackendUrl, getAgentServerUrl } from "@/lib/backendUrl";
 
 export function AgentSetupModal({
   user,
@@ -74,7 +74,7 @@ export function AgentSetupModal({
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({
             token: agentToken,
-            serverUrl: getBackendUrl(),
+            serverUrl: getAgentServerUrl(),
           }),
         });
 

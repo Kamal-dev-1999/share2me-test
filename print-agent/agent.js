@@ -8,8 +8,35 @@ const crypto = require('crypto');
 const os = require('os');
 const { exec, execSync, spawn } = require('child_process');
 
-const DEFAULT_SERVER_URL = 'https://share2me-backend-916674186483.asia-south1.run.app';
+// Production backend origin. The desktop agent cannot use browser same-origin
+// semantics, so this must be an absolute URL. Keep env override for local/debug.
+const DEFAULT_SERVER_URL = 'https://share2me.in';
+const LEGACY_SERVER_HOSTS = new Set([
+  'share2me-backend-916674186483.asia-south1.run.app',
+  '130.210.22.28',
+  'share2.me',
+  'www.share2.me',
+  'api.share2.me',
+]);
 const SERVER_URL = process.env.SERVER_URL || DEFAULT_SERVER_URL;
+
+function normalizeServerUrl(value) {
+  if (typeof value !== 'string') return DEFAULT_SERVER_URL;
+  const trimmed = value.trim().replace(/\/+$/, '');
+  if (!trimmed) return DEFAULT_SERVER_URL;
+  try {
+    const parsed = new URL(trimmed);
+    if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') {
+      return DEFAULT_SERVER_URL;
+    }
+    if (LEGACY_SERVER_HOSTS.has(parsed.hostname.toLowerCase())) {
+      return DEFAULT_SERVER_URL;
+    }
+    return parsed.origin;
+  } catch {
+    return DEFAULT_SERVER_URL;
+  }
+}
 const CONFIG_DIR = path.join(os.homedir(), '.share2me');
 const CONFIG_FILE = path.join(CONFIG_DIR, 'config.json');
 
@@ -60,13 +87,13 @@ function loadConfig() {
       const data = JSON.parse(fs.readFileSync(CONFIG_FILE, 'utf8'));
       return {
         token: data.token || null,
-        serverUrl: data.serverUrl || DEFAULT_SERVER_URL,
+        serverUrl: data.serverUrl ? normalizeServerUrl(data.serverUrl) : null,
       };
     }
   } catch (err) {
     console.warn('[Config] Could not read existing config:', err.message);
   }
-  return { token: null, serverUrl: DEFAULT_SERVER_URL };
+  return { token: null, serverUrl: null };
 }
 
 function saveConfig(token, serverUrl) {
@@ -74,10 +101,13 @@ function saveConfig(token, serverUrl) {
     if (!fs.existsSync(CONFIG_DIR)) {
       fs.mkdirSync(CONFIG_DIR, { recursive: true });
     }
-    fs.writeFileSync(CONFIG_FILE, JSON.stringify({ token, serverUrl: serverUrl || DEFAULT_SERVER_URL }, null, 2));
+    const normalizedServerUrl = normalizeServerUrl(serverUrl || DEFAULT_SERVER_URL);
+    fs.writeFileSync(CONFIG_FILE, JSON.stringify({ token, serverUrl: normalizedServerUrl }, null, 2));
     console.log('[Config] Saved credentials to:', CONFIG_FILE);
+    return normalizedServerUrl;
   } catch (err) {
     console.error('[Config] Failed to save config:', err.message);
+    return normalizeServerUrl(serverUrl || DEFAULT_SERVER_URL);
   }
 }
 
@@ -176,7 +206,7 @@ function connectSocket(token, url) {
     socket.disconnect();
   }
 
-  const targetUrl = url || DEFAULT_SERVER_URL;
+  const targetUrl = normalizeServerUrl(url || DEFAULT_SERVER_URL);
   console.log('[Socket] Connecting to server:', targetUrl);
   socket = io(targetUrl, {
     transports: ['websocket', 'polling'],
@@ -348,7 +378,7 @@ async function startAgent() {
   });
 
   let { token, serverUrl } = loadConfig();
-  if (!serverUrl) serverUrl = SERVER_URL;
+  serverUrl = normalizeServerUrl(process.env.SERVER_URL || serverUrl || SERVER_URL);
 
   // Local HTTP Bridge for dashboard auto-connection
   await new Promise((resolve) => {
@@ -372,6 +402,7 @@ async function startAgent() {
           running: true,
           connected: Boolean(socket && socket.connected),
           hasToken: Boolean(token),
+          serverUrl,
           printers: cachedPrinters,
           version: '1.1.0'
         }));
@@ -386,12 +417,12 @@ async function startAgent() {
             const data = JSON.parse(body);
             if (data.token && data.token !== 'LOADING_TOKEN...' && data.token.trim().length > 10) {
               token = data.token.trim();
-              serverUrl = data.serverUrl || DEFAULT_SERVER_URL;
-              saveConfig(token, serverUrl);
+              serverUrl = normalizeServerUrl(data.serverUrl || serverUrl || DEFAULT_SERVER_URL);
+              const savedServerUrl = saveConfig(token, serverUrl);
               res.writeHead(200, { 'Content-Type': 'application/json' });
-              res.end(JSON.stringify({ success: true, connected: true }));
-              console.log('[Bridge] Received token from web dashboard! Connecting to:', serverUrl);
-              connectSocket(token, serverUrl);
+              res.end(JSON.stringify({ success: true, connected: true, serverUrl: savedServerUrl }));
+              console.log('[Bridge] Received token from web dashboard! Connecting to:', savedServerUrl);
+              connectSocket(token, savedServerUrl);
             } else {
               res.writeHead(400, { 'Content-Type': 'application/json' });
               res.end(JSON.stringify({ error: 'invalid_token' }));

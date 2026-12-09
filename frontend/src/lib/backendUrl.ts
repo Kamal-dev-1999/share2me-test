@@ -48,3 +48,17 @@ export function getBackendUrl(): string {
   // Private VCN backend on VM 2 (fallback)
   return "http://10.0.1.218:8000";
 }
+
+/**
+ * Absolute backend origin for out-of-browser clients such as the local desktop print agent.
+ * In production browsers `getBackendUrl()` returns `""` (same-origin relative URLs),
+ * whereas the desktop agent runs outside the browser and requires a full http(s) origin.
+ */
+export function getAgentServerUrl(): string {
+  const backend = getBackendUrl().trim();
+  if (backend) return backend.replace(/\/+$/, "");
+  if (typeof window !== "undefined" && window.location.origin) {
+    return window.location.origin;
+  }
+  return "https://share2me.in";
+}

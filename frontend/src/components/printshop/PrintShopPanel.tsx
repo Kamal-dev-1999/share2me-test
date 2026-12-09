@@ -8,7 +8,7 @@
  *  - Details drawer with document/printing/payment info + status timeline + print config + allow download permissions
  */
 
-import { useEffect, useMemo, useState, useCallback } from "react";
+import { useEffect, useMemo, useState, useCallback, useRef } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import {
   FileText, CheckCircle2, Clock, XCircle, IndianRupee, Palette,
@@ -25,7 +25,7 @@ import {
   type PrintJob, type RevenueRange, type PrintConfig,
 } from "@/lib/printShop";
 import { io as socketIO, Socket } from "socket.io-client";
-import { getBackendUrl } from "@/lib/backendUrl";
+import { getBackendUrl, getAgentServerUrl } from "@/lib/backendUrl";
 import { ContextMenu } from "@/components/ui/ContextMenu";
 
 const EXPRESS_BACKEND_URL = getBackendUrl();
@@ -508,6 +508,7 @@ export function PrintShopPanel({ token }: { token: string | null }) {
   const [selectedJobIds, setSelectedJobIds] = useState<Set<string>>(new Set());
   const [selectedPrinter, setSelectedPrinter] = useState<string>("");
   const [agentToken, setAgentToken] = useState<string | null>(null);
+  const healedStaleAgentRef = useRef<boolean>(false);
   const [isAgentMenuOpen, setIsAgentMenuOpen] = useState(false);
   const [batchPrinting, setBatchPrinting] = useState(false);
   const [activeTab, setActiveTab] = useState<"Active" | "Completed" | "Failed">("Active");
@@ -577,19 +578,31 @@ export function PrintShopPanel({ token }: { token: string | null }) {
     const probeAndConnect = async () => {
       try {
         // Probe local bridge on port 13337
-        const res = await fetch("http://localhost:13337/status", {
+        const res = await fetch("http://127.0.0.1:13337/status", {
           headers: { Accept: "application/json" },
           signal: typeof AbortSignal !== "undefined" && "timeout" in AbortSignal ? AbortSignal.timeout(2500) : undefined,
         });
         if (!res.ok || cancelled) return;
         const data = await res.json();
+        const targetServerUrl = getAgentServerUrl();
 
-        // If local bridge is running, auto-authenticate
-        if (data.running && !data.connected) {
-          await fetch("http://localhost:13337/auth", {
+        // Auto-authenticate when disconnected, pointed at another server, or once per session
+        // to self-heal older EXEs connected to a legacy backend while agentOnline is false.
+        const needsServerHeal = Boolean(
+          data.running &&
+          (
+            !data.connected ||
+            (typeof data.serverUrl === "string" && data.serverUrl !== targetServerUrl) ||
+            !healedStaleAgentRef.current
+          )
+        );
+
+        if (needsServerHeal) {
+          healedStaleAgentRef.current = true;
+          await fetch("http://127.0.0.1:13337/auth", {
             method: "POST",
             headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ token: agentToken, serverUrl: EXPRESS_BACKEND_URL }),
+            body: JSON.stringify({ token: agentToken, serverUrl: targetServerUrl }),
             signal: typeof AbortSignal !== "undefined" && "timeout" in AbortSignal ? AbortSignal.timeout(3000) : undefined,
           });
           if (!cancelled) refresh();

@@ -144,6 +144,27 @@ assert.ok(
   "api.share2.me must stay reverse-proxied to backend 10.0.1.218:8000 for backward compatibility",
 );
 
+const backendUrlHelper = readSrc("lib/backendUrl.ts");
+assert.ok(
+  backendUrlHelper.includes("export function getAgentServerUrl"),
+  "backendUrl.ts must export getAgentServerUrl for out-of-browser print agent auth",
+);
+for (const panelFile of [
+  "components/printshop/AgentSetupModal.tsx",
+  "components/printshop/PrintShopPanel.tsx",
+  "components/printshop/VendorOnboardingWizard.tsx",
+]) {
+  const contents = readSrc(panelFile);
+  assert.ok(
+    contents.includes("getAgentServerUrl()"),
+    `${panelFile} must use getAgentServerUrl() when configuring the print agent`,
+  );
+  assert.ok(
+    !/serverUrl:\s*(?:getBackendUrl\(|EXPRESS_BACKEND_URL)/.test(contents),
+    `${panelFile} must never send same-origin getBackendUrl() as desktop agent serverUrl`,
+  );
+}
+
 console.log(
   `Routing and tool-discovery checks passed (${redirects.length} redirects, ${sourceFiles.length} source files).`,
 );
