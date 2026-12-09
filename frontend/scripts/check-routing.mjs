@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { readFileSync, readdirSync } from "node:fs";
+import { existsSync, readFileSync, readdirSync } from "node:fs";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import config from "../next.config.mjs";
@@ -112,6 +112,36 @@ const sideRail = readSrc("components/SideRail.tsx");
 assert.ok(
   sideRail.includes('<ToolDiscovery variant="folder"'),
   "The global More Apps sheet must surface a rotating tool",
+);
+
+const caddyfilePath = join(frontendRoot, "..", "caddy", "Caddyfile.prod");
+assert.ok(
+  existsSync(caddyfilePath),
+  "Production Caddyfile must exist at caddy/Caddyfile.prod",
+);
+const caddyfile = readFileSync(caddyfilePath, "utf8");
+const legacyRedirectMatch = caddyfile.match(
+  /share2\.me,\s*www\.share2\.me(?:,\s*www\.share2me\.in)?\s*\{([\s\S]*?)\r?\n\}/,
+);
+assert.ok(
+  legacyRedirectMatch,
+  "Caddyfile.prod must declare a dedicated redirect block for share2.me and www.share2.me",
+);
+assert.ok(
+  legacyRedirectMatch[1].includes("redir https://share2me.in{uri} 301"),
+  "share2.me redirect block must preserve path/query and return HTTP 301 to https://share2me.in{uri}",
+);
+assert.ok(
+  !legacyRedirectMatch[1].includes("import app_routes"),
+  "share2.me redirect block must not serve duplicate app_routes directly",
+);
+assert.ok(
+  /share2me\.in\s*\{\s*import app_routes/.test(caddyfile),
+  "share2me.in block must serve app_routes directly",
+);
+assert.ok(
+  /api\.share2\.me,\s*api\.share2me\.in\s*\{\s*reverse_proxy 10\.0\.1\.218:8000/.test(caddyfile),
+  "api.share2.me must stay reverse-proxied to backend 10.0.1.218:8000 for backward compatibility",
 );
 
 console.log(

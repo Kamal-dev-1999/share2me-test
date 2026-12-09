@@ -6,7 +6,7 @@
 #   Browser → Caddy (80/443) → frontend:3000 (Next.js)  [pages + /api/auth]
 #                             → backend:8000  (Express)  [API + socket.io]
 #
-# URL hiding: all client traffic enters on share2.me only.
+# URL hiding: all client traffic enters on share2me.in (share2.me 301-redirects here).
 # Backend IP/host is never transmitted to the browser.
 
 {
@@ -62,9 +62,23 @@
     }
 }
 
-# ── Production HTTPS domains ──────────────────────────────────────────────────
+# ── Legacy & www domains permanent 301 redirect → canonical share2me.in ─────────
+# Preserves path & query string ({uri}) for SEO link equity, deep links, and old QR codes.
 # Caddy auto-provisions Let's Encrypt / ZeroSSL certs once DNS points here.
-share2.me, www.share2.me, share2me.in, www.share2me.in {
+share2.me, www.share2.me, www.share2me.in {
+    header {
+        # HSTS: 1 year, include subdomains (matches share2.me preload posture safely).
+        Strict-Transport-Security "max-age=31536000; includeSubDomains"
+        X-Content-Type-Options    "nosniff"
+        Referrer-Policy           "strict-origin-when-cross-origin"
+    }
+
+    redir https://share2me.in{uri} 301
+}
+
+# ── Primary Canonical Production HTTPS domain ─────────────────────────────────
+# Caddy auto-provisions Let's Encrypt / ZeroSSL certs once DNS points here.
+share2me.in {
     import app_routes
 
     header {

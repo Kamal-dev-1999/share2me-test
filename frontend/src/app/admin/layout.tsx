@@ -143,7 +143,7 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
             </div>
 
             <a
-              href="https://share2.me"
+              href="https://share2me.in"
               target="_blank"
               rel="noreferrer"
               className="hidden lg:flex items-center gap-1.5 px-4 py-2 rounded-full bg-white/80 border border-white/90 text-xs font-bold text-[#0f1015] hover:bg-white transition-all shadow-sm"
@@ -207,11 +207,11 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
               </div>
               <div className="flex items-center justify-between text-[#0f1015] font-bold">
                 <span className="flex items-center gap-2">
-                  <span className="w-2.5 h-2.5 rounded-full bg-emerald-500 shadow-[0_0_8px_rgba(16,185,129,0.5)]" />
+                  <span className="w-2.5 h-2.5 rounded-full bg-amber-500 shadow-[0_0_8px_rgba(245,158,11,0.5)]" />
                   share2.me
                 </span>
-                <span className="text-[10px] bg-emerald-100 text-emerald-700 font-extrabold px-2 py-0.5 rounded-full">
-                  Active
+                <span className="text-[10px] bg-amber-100 text-amber-800 font-extrabold px-2 py-0.5 rounded-full">
+                  301 → .in
                 </span>
               </div>
               <div className="flex items-center justify-between text-[#0f1015] font-bold">

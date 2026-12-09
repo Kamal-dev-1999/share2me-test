@@ -21,7 +21,7 @@ export function SandboxedPreview({
   const iframeRef = useRef<HTMLIFrameElement>(null);
   const [key, setKey] = useState(0);
   const [viewportMode, setViewportMode] = useState<"desktop" | "tablet" | "mobile">("desktop");
-  const [targetSite, setTargetSite] = useState<"share2.me" | "share2me.in">("share2.me");
+  const [targetSite, setTargetSite] = useState<"share2.me" | "share2me.in">("share2me.in");
 
   const renderIframeContent = () => {
     if (!iframeRef.current) return;

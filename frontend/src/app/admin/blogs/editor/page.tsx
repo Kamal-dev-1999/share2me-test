@@ -321,8 +321,8 @@ function BlogEditorContent() {
     }
 
     const newMetaDesc = metaDescription.trim() || "Learn how to transfer files peer-to-peer securely in your browser with Share2Me without cloud uploads.";
-    const newCanonical = canonicalUrl.trim() || `https://share2.me/blog/${newSlug || "article"}`;
-    const newImage = featuredImage.trim() || "https://share2.me/og-image.png";
+    const newCanonical = canonicalUrl.trim() || `https://share2me.in/blog/${newSlug || "article"}`;
+    const newImage = featuredImage.trim() || "https://share2me.in/og-image.png";
 
     // Batch update state
     setTitle(newTitle);
@@ -612,7 +612,7 @@ function BlogEditorContent() {
                 <label className="text-[11px] font-extrabold text-[#64748b] uppercase">Canonical URL</label>
                 <input
                   type="text"
-                  placeholder="https://share2.me/blog/your-slug"
+                  placeholder="https://share2me.in/blog/your-slug"
                   value={canonicalUrl}
                   onChange={(e) => setCanonicalUrl(e.target.value)}
                   className="w-full bg-white/90 border border-slate-200/80 rounded-2xl px-4 py-3 text-xs text-[#0f1015] outline-none font-mono"
@@ -623,7 +623,7 @@ function BlogEditorContent() {
                 <label className="text-[11px] font-extrabold text-[#64748b] uppercase">Featured Image URL</label>
                 <input
                   type="text"
-                  placeholder="https://share2.me/og-image.png"
+                  placeholder="https://share2me.in/og-image.png"
                   value={featuredImage}
                   onChange={(e) => setFeaturedImage(e.target.value)}
                   className="w-full bg-white/90 border border-slate-200/80 rounded-2xl px-4 py-3 text-xs text-[#0f1015] outline-none font-mono"
@@ -695,7 +695,7 @@ function BlogEditorContent() {
               onChange={(e) => setTargets({ ...targets, share2me: e.target.checked })}
               className="w-5 h-5 accent-[#0f1015] rounded-lg"
             />
-            <span>share2.me (Main Site)</span>
+            <span>share2.me (301 → share2me.in)</span>
           </label>
 
           <label className="flex items-center gap-3 cursor-pointer text-[#0f1015] font-extrabold select-none">
@@ -705,7 +705,7 @@ function BlogEditorContent() {
               onChange={(e) => setTargets({ ...targets, share2me_in: e.target.checked })}
               className="w-5 h-5 accent-[#0f1015] rounded-lg"
             />
-            <span>share2me.in (India Portal)</span>
+            <span>share2me.in (Primary Site)</span>
           </label>
         </div>
       </div>
