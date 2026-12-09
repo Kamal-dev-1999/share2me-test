@@ -20,6 +20,7 @@ const { generatePresignedGetUrl, s3, R2_BUCKET } = require('../lib/storage');
 const { PutObjectCommand } = require('@aws-sdk/client-s3');
 const { getSignedUrl } = require('@aws-sdk/s3-request-presigner');
 const RateLimiter = require('../../lib/RateLimiter');
+const { FREE_MONTHLY_LIMIT, getEffectivePlan, getMonthlyFilesReceived, recordUploadAnalytics } = require('../lib/quota');
 const { emitToVendor, emitToJob, getAgentPrinters, dispatchJobToAgent, isAgentOnline } = require('../socket');
 const Razorpay = require('razorpay');
 const { v4: uuidv4 } = require('uuid');
@@ -239,7 +240,8 @@ router.post('/jobs', async (req, res) => {
              COALESCE(ps.bw_price, 2.0) as bw_price, 
              COALESCE(ps.color_price, 5.0) as color_price, 
              COALESCE(ps.is_accepting, true) as is_accepting,
-             v.stripe_account_id, v.charges_enabled, v.razorpay_account_id
+             v.stripe_account_id, v.charges_enabled, v.razorpay_account_id,
+             v.plan_type, v.subscription_ends_at
       FROM vendors v
       LEFT JOIN printshop_settings ps ON v.id = ps.vendor_id
       WHERE v.share2me_id = $1 AND v.persona = 'PRINT_SHOP'
@@ -256,6 +258,17 @@ router.post('/jobs', async (req, res) => {
     if (!shop.is_accepting) {
       await client.query('ROLLBACK');
       return res.status(403).json({ error: 'shop_not_accepting' });
+    }
+
+    if (getEffectivePlan(shop) === 'FREE') {
+      const monthlyCount = await getMonthlyFilesReceived(client, shop.vendor_id);
+      if (monthlyCount >= FREE_MONTHLY_LIMIT) {
+        await client.query('ROLLBACK');
+        return res.status(403).json({
+          error: 'monthly_file_limit_reached',
+          message: `This print shop has reached its Free monthly limit of ${FREE_MONTHLY_LIMIT} received files.`
+        });
+      }
     }
 
     // SERVER-SIDE price recalculation — client-submitted price is IGNORED
@@ -287,6 +300,15 @@ router.post('/jobs', async (req, res) => {
     await client.query('COMMIT');
 
     const newJob = insertRes.rows[0];
+
+    await recordUploadAnalytics({ query }, {
+      vendorId: shop.vendor_id,
+      senderName: cleanSenderName,
+      fileSizeBytes: cleanSizeBytes,
+      fileType: cleanFileType,
+      userAgent: req.headers['user-agent'] || 'Unknown',
+      fileName: cleanDocumentName,
+    });
 
     // Generate Razorpay Order if online payment
     let razorpayOrderId = null;
@@ -439,7 +461,8 @@ router.post('/jobs/bulk', async (req, res) => {
              COALESCE(ps.bw_price, 2.0) as bw_price, 
              COALESCE(ps.color_price, 5.0) as color_price, 
              COALESCE(ps.is_accepting, true) as is_accepting,
-             v.stripe_account_id, v.charges_enabled, v.razorpay_account_id
+             v.stripe_account_id, v.charges_enabled, v.razorpay_account_id,
+             v.plan_type, v.subscription_ends_at
       FROM vendors v
       LEFT JOIN printshop_settings ps ON v.id = ps.vendor_id
       WHERE v.share2me_id = $1 AND v.persona = 'PRINT_SHOP'
@@ -449,6 +472,20 @@ router.post('/jobs/bulk', async (req, res) => {
     if (shopRes.rowCount === 0) { await client.query('ROLLBACK'); return res.status(404).json({ error: 'shop_not_found' }); }
     const shop = shopRes.rows[0];
     if (!shop.is_accepting) { await client.query('ROLLBACK'); return res.status(403).json({ error: 'shop_not_accepting' }); }
+
+    if (getEffectivePlan(shop) === 'FREE') {
+      const monthlyCount = await getMonthlyFilesReceived(client, shop.vendor_id);
+      if (monthlyCount + processedFiles.length > FREE_MONTHLY_LIMIT) {
+        const remaining = Math.max(0, FREE_MONTHLY_LIMIT - monthlyCount);
+        await client.query('ROLLBACK');
+        return res.status(403).json({
+          error: 'monthly_file_limit_reached',
+          message: remaining === 0
+            ? `This print shop has reached its Free monthly limit of ${FREE_MONTHLY_LIMIT} received files.`
+            : `This print shop only has ${remaining} file(s) left in its Free monthly quota (${FREE_MONTHLY_LIMIT}/mo).`
+        });
+      }
+    }
 
     let totalBatchAmount = 0;
     const insertedJobs = [];
@@ -499,6 +536,17 @@ router.post('/jobs/bulk', async (req, res) => {
 
     totalBatchAmount = parseFloat(totalBatchAmount.toFixed(2));
     await client.query('COMMIT');
+
+    for (const f of processedFiles) {
+      await recordUploadAnalytics({ query }, {
+        vendorId: shop.vendor_id,
+        senderName: cleanSenderName,
+        fileSizeBytes: f.cleanSizeBytes,
+        fileType: f.cleanFileType,
+        userAgent: req.headers['user-agent'] || 'Unknown',
+        fileName: f.cleanDocumentName,
+      });
+    }
 
     let paymentAmountPaise = Math.round(totalBatchAmount * 100);
     let razorpayOrderId = null;

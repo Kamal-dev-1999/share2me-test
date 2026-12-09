@@ -934,9 +934,36 @@ export default function G2pDashboard({
         });
       });
 
+      const refreshQuota = () => {
+        fetch(`${EXPRESS_BACKEND_URL}/g2p/vendor/me`, {
+          headers: { Authorization: `Bearer ${authToken}` },
+          cache: "no-store",
+        })
+          .then((res) => (res.ok ? res.json() : null))
+          .then((profile) => {
+            if (profile && profile.monthly_files_received !== undefined) {
+              setMonthlyStats({
+                received: profile.monthly_files_received || 0,
+                remaining:
+                  profile.monthly_files_remaining ??
+                  Math.max(0, 250 - (profile.monthly_files_received || 0)),
+                limit:
+                  profile.monthly_files_limit ??
+                  (profile.plan_type === "PRO" ? null : 250),
+              });
+            }
+          })
+          .catch(() => {});
+      };
+
       socket.on("g2p:new_submission", () => {
         loadUploads(authToken);
+        refreshQuota();
         playChime();
+      });
+
+      socket.on("printshop:new_batch", () => {
+        refreshQuota();
       });
 
       socket.on("g2p:request_removed", ({ requestId }) => {

@@ -4,6 +4,7 @@ const { generatePresignedGetUrl } = require('../lib/storage');
 const { deleteRequest } = require('../lib/delete');
 const { emitToVendor, isAgentOnline } = require('../socket');
 const { verifyVendorJWT } = require('../lib/auth');
+const { FREE_MONTHLY_LIMIT, getEffectivePlan, getMonthlyFilesReceived } = require('../lib/quota');
 
 const router = express.Router();
 const crypto = require('crypto');
@@ -133,24 +134,17 @@ router.get('/me', async (req, res) => {
       }
     }
 
-    const isExpired = row.subscription_ends_at && new Date(row.subscription_ends_at) < new Date();
-    const effectivePlan = (row.plan_type === 'PRO' && !isExpired) ? 'PRO' : 'FREE';
+    const effectivePlan = getEffectivePlan(row);
     row.plan_type = effectivePlan;
     row.is_pro = effectivePlan === 'PRO';
-    row.days_remaining = (row.subscription_ends_at && !isExpired)
+    row.days_remaining = (row.subscription_ends_at && effectivePlan === 'PRO')
       ? Math.max(0, Math.ceil((new Date(row.subscription_ends_at).getTime() - Date.now()) / (1000 * 60 * 60 * 24)))
       : 0;
 
-    const monthlyFilesRes = await query(`
-      SELECT GREATEST(
-        COALESCE((SELECT COUNT(*)::int FROM g2p_analytics_events WHERE vendor_id = $1::text AND event_type = 'upload_received' AND created_at >= date_trunc('month', NOW())), 0),
-        COALESCE((SELECT COUNT(f.id)::int FROM files f JOIN requests r ON r.id = f.request_id WHERE r.vendor_id = $1::uuid AND f.created_at >= date_trunc('month', NOW())), 0)
-      ) as count
-    `, [req.vendorId]);
-    const monthlyFilesReceived = parseInt(monthlyFilesRes.rows[0]?.count || 0, 10);
+    const monthlyFilesReceived = await getMonthlyFilesReceived({ query }, req.vendorId);
     row.monthly_files_received = monthlyFilesReceived;
-    row.monthly_files_limit = effectivePlan === 'PRO' ? null : 250;
-    row.monthly_files_remaining = effectivePlan === 'PRO' ? null : Math.max(0, 250 - monthlyFilesReceived);
+    row.monthly_files_limit = effectivePlan === 'PRO' ? null : FREE_MONTHLY_LIMIT;
+    row.monthly_files_remaining = effectivePlan === 'PRO' ? null : Math.max(0, FREE_MONTHLY_LIMIT - monthlyFilesReceived);
 
     res.json(row);
   } catch (err) {
@@ -563,20 +557,11 @@ router.get('/analytics', async (req, res) => {
 
     // 5. Monthly File Quotas and Plan Type (Replaced 1GB storage limit)
     const vendorRes = await query(`SELECT plan_type, subscription_ends_at FROM vendors WHERE id = $1`, [req.vendorId]);
-    const v = vendorRes.rows[0] || {};
-    const isExpired = v.subscription_ends_at && new Date(v.subscription_ends_at) < new Date();
-    const planType = (v.plan_type === 'PRO' && !isExpired) ? 'PRO' : 'FREE';
-    
-    const monthlyFilesRes = await query(`
-      SELECT GREATEST(
-        COALESCE((SELECT COUNT(*)::int FROM g2p_analytics_events WHERE vendor_id = $1::text AND event_type = 'upload_received' AND created_at >= date_trunc('month', NOW())), 0),
-        COALESCE((SELECT COUNT(f.id)::int FROM files f JOIN requests r ON r.id = f.request_id WHERE r.vendor_id = $1::uuid AND f.created_at >= date_trunc('month', NOW())), 0)
-      ) as count
-    `, [req.vendorId]);
-    
-    const monthlyFilesReceived = parseInt(monthlyFilesRes.rows[0]?.count || 0, 10);
-    const monthlyFilesLimit = planType === 'PRO' ? null : 250;
-    const monthlyFilesRemaining = planType === 'PRO' ? null : Math.max(0, 250 - monthlyFilesReceived);
+    const planType = getEffectivePlan(vendorRes.rows[0]);
+
+    const monthlyFilesReceived = await getMonthlyFilesReceived({ query }, req.vendorId);
+    const monthlyFilesLimit = planType === 'PRO' ? null : FREE_MONTHLY_LIMIT;
+    const monthlyFilesRemaining = planType === 'PRO' ? null : Math.max(0, FREE_MONTHLY_LIMIT - monthlyFilesReceived);
 
     res.json({
       overview: {

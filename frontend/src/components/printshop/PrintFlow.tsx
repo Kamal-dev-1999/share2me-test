@@ -269,6 +269,8 @@ export function PrintFlow({ shopCode, shopName }: { shopCode: string; shopName: 
           setSubmitError('This shop is not currently accepting orders.');
         } else if (err.message === 'shop_not_found') {
           setSubmitError(`Print shop "${shopCode}" was not found. Please check the shop code or QR code.`);
+        } else if (err.message === 'monthly_file_limit_reached') {
+          setSubmitError('This print shop has reached its monthly Free tier limit of 250 received files.');
         } else if (err.message === 'rate_limited') {
           setSubmitError('Too many submissions. Please wait a moment and try again.');
         } else {

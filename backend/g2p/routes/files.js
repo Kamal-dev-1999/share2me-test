@@ -4,6 +4,7 @@ const { getTransactionClient, query } = require('../lib/db');
 const { isMimeAllowed, verifyMagicBytesFromR2 } = require('../lib/validate');
 const { generatePresignedPutUrl, verifyObjectExistsAndSize } = require('../lib/storage');
 const RateLimiter = require('../../lib/RateLimiter');
+const { FREE_MONTHLY_LIMIT, getEffectivePlan, getMonthlyFilesReceived, recordUploadAnalytics } = require('../lib/quota');
 
 const router = express.Router();
 const presignLimiter = new RateLimiter(60_000, 40); // 40 presign calls/min per IP
@@ -43,8 +44,7 @@ router.post('/presign', async (req, res) => {
       return res.status(404).json({ error: 'request_not_found' });
     }
     const vendorId = reqCheck.rows[0].vendor_id;
-    const isExpired = reqCheck.rows[0].subscription_ends_at && new Date(reqCheck.rows[0].subscription_ends_at) < new Date();
-    const planType = (reqCheck.rows[0].plan_type === 'PRO' && !isExpired) ? 'PRO' : 'FREE';
+    const planType = getEffectivePlan(reqCheck.rows[0]);
 
     // Enforce plan-aware quotas
     const MAX_SIZES = {
@@ -77,20 +77,12 @@ router.post('/presign', async (req, res) => {
 
     // Cap 2: Free plan monthly received files quota (250 files/month)
     if (planType === 'FREE') {
-      const monthlyFilesRes = await client.query(`
-        SELECT GREATEST(
-          COALESCE((SELECT COUNT(*)::int FROM g2p_analytics_events WHERE vendor_id = $1::text AND event_type = 'upload_received' AND created_at >= date_trunc('month', NOW())), 0),
-          COALESCE((SELECT COUNT(f.id)::int FROM files f JOIN requests r ON r.id = f.request_id WHERE r.vendor_id = $1::uuid AND f.created_at >= date_trunc('month', NOW())), 0)
-        ) as count
-      `, [vendorId]);
-      
-      const monthlyCount = parseInt(monthlyFilesRes.rows[0]?.count || 0, 10);
-      const FREE_MONTHLY_LIMIT = 250;
+      const monthlyCount = await getMonthlyFilesReceived(client, vendorId);
       if (monthlyCount >= FREE_MONTHLY_LIMIT) {
         await client.query('ROLLBACK');
-        return res.status(403).json({ 
-          error: 'monthly_file_limit_reached', 
-          message: `The recipient has reached their Free monthly limit of ${FREE_MONTHLY_LIMIT} received files. Upgrade to Pro for unlimited files.` 
+        return res.status(403).json({
+          error: 'monthly_file_limit_reached',
+          message: `The recipient has reached their Free monthly limit of ${FREE_MONTHLY_LIMIT} received files. Upgrade to Pro for unlimited files.`
         });
       }
     }
@@ -166,18 +158,14 @@ router.post('/:fileId/complete', async (req, res) => {
 
     // 3.5 Log Analytics Event
     const senderName = fileRow.device_metadata?.senderName || 'Anonymous';
-    await query(`
-      INSERT INTO g2p_analytics_events 
-      (vendor_id, sender_name, event_type, file_size_bytes, file_type, user_agent, file_name)
-      VALUES ($1, $2, 'upload_received', $3, $4, $5, $6)
-    `, [
-      fileRow.vendor_id,
+    await recordUploadAnalytics({ query }, {
+      vendorId: fileRow.vendor_id,
       senderName,
-      fileRow.size_bytes,
-      fileRow.mime_type,
-      req.headers['user-agent'] || 'Unknown',
-      fileRow.original_name
-    ]).catch(err => console.error('[G2P] Analytics insert error:', err));
+      fileSizeBytes: fileRow.size_bytes,
+      fileType: fileRow.mime_type,
+      userAgent: req.headers['user-agent'] || 'Unknown',
+      fileName: fileRow.original_name,
+    });
 
     // 4. Broadcast 'g2p:new_submission' to vendor socket room
     const { emitToVendor } = require('../socket');

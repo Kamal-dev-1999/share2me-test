@@ -1,6 +1,7 @@
 const express = require('express');
 const { getTransactionClient, query } = require('../lib/db');
 const RateLimiter = require('../../lib/RateLimiter');
+const { FREE_MONTHLY_LIMIT, getEffectivePlan, getMonthlyFilesReceived } = require('../lib/quota');
 
 const router = express.Router();
 
@@ -55,22 +56,14 @@ router.post('/', async (req, res) => {
     }
 
     // Check Free tier monthly received files limit
-    const vendorRow = vendorRes.rows[0];
-    const isExpired = vendorRow.subscription_ends_at && new Date(vendorRow.subscription_ends_at) < new Date();
-    const planType = (vendorRow.plan_type === 'PRO' && !isExpired) ? 'PRO' : 'FREE';
+    const planType = getEffectivePlan(vendorRes.rows[0]);
     if (planType === 'FREE') {
-      const monthlyFilesRes = await client.query(`
-        SELECT GREATEST(
-          COALESCE((SELECT COUNT(*)::int FROM g2p_analytics_events WHERE vendor_id = $1::text AND event_type = 'upload_received' AND created_at >= date_trunc('month', NOW())), 0),
-          COALESCE((SELECT COUNT(f.id)::int FROM files f JOIN requests r ON r.id = f.request_id WHERE r.vendor_id = $1::uuid AND f.created_at >= date_trunc('month', NOW())), 0)
-        ) as count
-      `, [vendorId]);
-      const monthlyCount = parseInt(monthlyFilesRes.rows[0]?.count || 0, 10);
-      if (monthlyCount >= 250) {
+      const monthlyCount = await getMonthlyFilesReceived(client, vendorId);
+      if (monthlyCount >= FREE_MONTHLY_LIMIT) {
         await client.query('ROLLBACK');
         return res.status(403).json({
           error: 'vendor_monthly_limit_reached',
-          message: 'This recipient has reached their free monthly limit of 250 received files.'
+          message: `This recipient has reached their free monthly limit of ${FREE_MONTHLY_LIMIT} received files.`
         });
       }
     }
