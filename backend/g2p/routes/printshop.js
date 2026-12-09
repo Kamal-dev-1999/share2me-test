@@ -1271,6 +1271,7 @@ router.get('/settings', requireShopkeeper, async (req, res) => {
     const result = await query(`
       SELECT ps.bw_price, ps.color_price, ps.location_name, ps.qr_r2_key, ps.is_accepting, ps.retention_hours,
              ps.payment_qr_url, ps.payment_qr_id, ps.shop_images,
+             ps.qr_fg_color, ps.qr_bg_color, ps.qr_logo_url,
              ST_Y(ps.location::geometry) as latitude, 
              ST_X(ps.location::geometry) as longitude,
              v.razorpay_account_id, v.charges_enabled, v.upi_id,

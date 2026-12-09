@@ -891,6 +891,16 @@ export default function G2pDashboard({
       if (res.ok) {
         setPersona(newPersona);
         setPersonaSelected(true);
+        if (typeof window !== "undefined" && user.email) {
+          try {
+            localStorage.setItem(
+              `g2p_persona_${user.email}`,
+              JSON.stringify({ persona: newPersona, selected: true }),
+            );
+          } catch {
+            /* ignore storage errors */
+          }
+        }
         setPersonaUpdateStatus({
           ok: true,
           msg: "User Type updated successfully!",

@@ -36,14 +36,20 @@ export default function G2pSenderPortal({ params }: PageProps) {
   // Print-shop mode — active ONLY when vendor persona === 'PRINT_SHOP'
   // The backend's GET /printshop/shop/:code returns isPrintShop: true for print shops.
   const [printMode, setPrintMode] = useState<boolean | null>(null); // null = loading
+  const [shopLookupError, setShopLookupError] = useState<string | null>(null);
   useEffect(() => {
+    setShopLookupError(null);
     getPublicShopSettings(code)
       .then(settings => setPrintMode(settings.isPrintShop === true))
-      .catch(() => setPrintMode(false));
-  }, [code]);
-  const [shopInfo, setShopInfo] = useState<import('@/lib/printShop').PublicShopInfo | null>(null);
-  useEffect(() => {
-    getPublicShopSettings(code).then(setShopInfo).catch(() => {});
+      .catch((err: unknown) => {
+        const msg = err instanceof Error ? err.message : "";
+        if (msg === "shop_not_found" || msg === "invalid_code") {
+          setPrintMode(false);
+        } else {
+          setShopLookupError("Could not load shop details right now. Please try again.");
+          setPrintMode(false);
+        }
+      });
   }, [code]);
   const [uploadProgress, setUploadProgress] = useState(0);
   const [uploadComplete, setUploadComplete] = useState(false);
@@ -220,6 +226,26 @@ export default function G2pSenderPortal({ params }: PageProps) {
             className="card-brutalist p-8 flex items-center justify-center gap-3">
             <Loader2 className="w-5 h-5 animate-spin" strokeWidth={2.5} />
             <span className="text-sm text-on-surface-variant">Connecting to shop…</span>
+          </motion.div>
+        ) : shopLookupError ? (
+          <motion.div
+            key="shop-lookup-error"
+            initial={{ opacity: 0, y: 10 }}
+            animate={{ opacity: 1, y: 0 }}
+            className="card-brutalist p-8 text-center"
+          >
+            <div className="w-12 h-12 bg-error/10 text-error rounded-xl flex items-center justify-center mx-auto mb-4">
+              <AlertCircle className="w-6 h-6" strokeWidth={2} />
+            </div>
+            <h2 className="text-[20px] font-semibold text-on-surface mb-2">Unable to load portal</h2>
+            <p className="text-sm text-on-surface-variant mb-6">{shopLookupError}</p>
+            <button
+              type="button"
+              onClick={() => window.location.reload()}
+              className="btn-brutalist w-full"
+            >
+              Retry
+            </button>
           </motion.div>
         ) : printMode && !uploadComplete ? (
             <motion.div
