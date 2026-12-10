@@ -511,6 +511,7 @@ export default function HeroOrbitArt({ heroRef, copyRef, offscreen }: HeroOrbitA
       const dt = frameDt / substeps;
       let anyNeedsAnimation = false;
       let returningFinished = false;
+      let dirtyMask = 0;
 
       for (let i = 0; i < bodies.length; i++) {
         bodies[i].supported = false;
@@ -587,13 +588,31 @@ export default function HeroOrbitArt({ heroRef, copyRef, offscreen }: HeroOrbitA
             b.omega = (b.omega + angErr * 95 * dt) * Math.exp(-14 * dt);
             b.angle += b.omega * dt;
 
-            const moving =
-              newDist > 0.25 ||
-              Math.hypot(b.vx, b.vy) > 1.5 ||
-              Math.abs(b.angle - b.baseAngle) > 0.005 ||
-              Math.abs(b.omega) > 0.02;
-            b.sleeping = !moving;
-            if (moving || ptrActive) anyNeedsAnimation = true;
+            const linVel = Math.hypot(b.vx, b.vy);
+            const angVel = Math.abs(b.omega);
+            const returningHome =
+              !ptrActive &&
+              (newDist > 0.25 || Math.abs(b.angle - b.baseAngle) > 0.005);
+            const moving = returningHome || linVel > 1.5 || angVel > 0.025;
+
+            if (!moving && !ptrActive) {
+              if (!b.sleeping) {
+                b.x = b.homeX;
+                b.y = b.homeY;
+                b.vx = 0;
+                b.vy = 0;
+                b.angle = b.baseAngle;
+                b.omega = 0;
+                b.sleeping = true;
+                dirtyMask |= 1 << i;
+              }
+            } else {
+              b.sleeping = !moving;
+              if (moving) {
+                anyNeedsAnimation = true;
+                dirtyMask |= 1 << i;
+              }
+            }
             continue;
           }
 
@@ -628,8 +647,10 @@ export default function HeroOrbitArt({ heroRef, copyRef, offscreen }: HeroOrbitA
               b.zOrder = 3 + i * 0.01;
               const tileEl = tileRefs.current[i];
               if (tileEl) tileEl.style.animationDelay = "0s";
+              dirtyMask |= 1 << i;
               returningFinished = true;
             } else {
+              dirtyMask |= 1 << i;
               anyNeedsAnimation = true;
             }
             continue;
@@ -645,6 +666,7 @@ export default function HeroOrbitArt({ heroRef, copyRef, offscreen }: HeroOrbitA
             b.x += b.vx * dt;
             b.y += b.vy * dt;
             b.angle += b.omega * dt;
+            dirtyMask |= 1 << i;
           }
 
           // Gentle horizontal push & wake when mouse brushes close to fallen tiles on the floor
@@ -821,18 +843,24 @@ export default function HeroOrbitArt({ heroRef, copyRef, offscreen }: HeroOrbitA
               b.omega = 0;
               b.sleeping = true;
               b.sleepTimer = 0;
+              dirtyMask |= 1 << i;
               continue;
             }
           } else {
             b.sleepTimer = 0;
           }
+          dirtyMask |= 1 << i;
           anyNeedsAnimation = true;
         }
       }
 
-      // Sync transforms straight to DOM (compositor-only, zero React re-renders per frame)
-      for (let i = 0; i < bodies.length; i++) {
-        applyBodyDomTransform(i, bodies[i]);
+      // Sync only changed transforms straight to DOM (compositor-only, zero idle writes)
+      if (dirtyMask !== 0) {
+        for (let i = 0; i < bodies.length; i++) {
+          if ((dirtyMask & (1 << i)) !== 0) {
+            applyBodyDomTransform(i, bodies[i]);
+          }
+        }
       }
 
       if (returningFinished) {
@@ -1031,11 +1059,28 @@ export default function HeroOrbitArt({ heroRef, copyRef, offscreen }: HeroOrbitA
       if (!artEl) return;
 
       const artRect = artEl.getBoundingClientRect();
-      const now = performance.now();
+      const bounds = boundsRef.current || measureArena();
       const lx = e.clientX - artRect.left;
       const ly = e.clientY - artRect.top;
       const ptr = pointerRef.current;
 
+      // Ignore cursor activity over left hero copy / share box so orbit rAF stays idle
+      const artW = bounds ? bounds.artW : artRect.width;
+      const floorY = bounds ? bounds.floorY : artRect.height + 40;
+      const nearArt = lx >= -140 && lx <= artW + 140 && ly >= -60 && ly <= floorY + 60;
+      if (!nearArt) {
+        if (ptr.active) {
+          ptr.active = false;
+          ptr.vx = 0;
+          ptr.vy = 0;
+          if (bodiesRef.current.some((b) => !b.sleeping || Math.hypot(b.x - b.homeX, b.y - b.homeY) > 0.3)) {
+            wakePhysics();
+          }
+        }
+        return;
+      }
+
+      const now = performance.now();
       const dtSec = Math.max(0.008, (now - ptr.lastTime) / 1000);
       if (ptr.active) {
         ptr.vx = Math.max(-1800, Math.min(1800, (lx - ptr.x) / dtSec));
@@ -1050,7 +1095,6 @@ export default function HeroOrbitArt({ heroRef, copyRef, offscreen }: HeroOrbitA
       ptr.lastTime = now;
       ptr.active = true;
 
-      if (!boundsRef.current) measureArena();
       wakePhysics();
     };
 

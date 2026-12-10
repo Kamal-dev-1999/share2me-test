@@ -166,13 +166,19 @@
   color: #8056b2;
 }
 .hero h1 {
+  position: relative;
   font-size: clamp(46px, 4.7vw, 68px);
   line-height: 1.05;
   letter-spacing: -2.8px;
   font-weight: 600;
   margin: 16px 0;
 }
-.hero h1 > span {
+.heroLine,
+.heroAccent {
+  display: inline-block;
+  line-height: inherit;
+}
+.hero h1 .heroAccent {
   color: var(--purple);
 }
 .heroDescription {
@@ -1066,6 +1072,8 @@
   border-radius: 24px;
   background-color: rgba(255, 255, 255, 0.86);
   border: 1px solid rgba(255, 255, 255, 0.72);
+  contain: layout style;
+  will-change: transform;
   transition: background-color 240ms ease, border-color 240ms ease, box-shadow 240ms ease;
 }
 .header:hover {
@@ -1079,8 +1087,8 @@
   box-shadow:
     0 8px 24px rgba(36, 27, 56, 0.06),
     inset 0 1px 0 rgba(255, 255, 255, 0.55);
-  backdrop-filter: blur(10px) saturate(135%);
-  -webkit-backdrop-filter: blur(10px) saturate(135%);
+  backdrop-filter: blur(8px) saturate(130%);
+  -webkit-backdrop-filter: blur(8px) saturate(130%);
 }
 .headerScrolled .smallButton {
   background: rgba(255, 255, 255, 0.42);
@@ -1564,6 +1572,25 @@
   color: var(--ink);
   font-family: var(--font-inter), sans-serif;
 }
+.hero h1.heroTitleParticles,
+.hero h1.heroTitleParticles .heroAccent {
+  color: transparent;
+  -webkit-text-fill-color: transparent;
+  cursor: pointer;
+}
+.hero h1.heroTitleParticles::selection,
+.hero h1.heroTitleParticles *::selection {
+  color: rgba(36, 27, 56, 0.35);
+  -webkit-text-fill-color: rgba(36, 27, 56, 0.35);
+  background: rgba(120, 80, 187, 0.16);
+}
+.heroParticleCanvas {
+  position: absolute;
+  left: -48px;
+  top: -36px;
+  pointer-events: none;
+  z-index: 2;
+}
 .eyebrow,
 .stepLabel {
   font-size: 0.75rem;
@@ -1809,6 +1836,10 @@
   50% { transform: translate3d(0, -7px, 0) rotate(1deg); }
 }
 @media (max-width: 760px) {
+  .scrollMotionReady [data-reveal="left"][data-reveal-state="below"],
+  .scrollMotionReady [data-reveal="right"][data-reveal-state="below"] {
+    transform: translate3d(0, 28px, 0) scale(0.95);
+  }
   .finalCta {
     grid-template-columns: 1fr;
     gap: 10px;
@@ -1849,7 +1880,54 @@
     height: 145px;
   }
 }
+.scrollMotionReady [data-reveal] {
+  transition:
+    transform 660ms cubic-bezier(0.16, 1, 0.3, 1) var(--reveal-delay, 0ms),
+    opacity 500ms ease var(--reveal-delay, 0ms),
+    border-color 240ms ease;
+}
+.scrollMotionReady [data-reveal]:not([data-reveal-state="visible"]) {
+  will-change: transform, opacity;
+}
+.scrollMotionReady [data-reveal][data-reveal-state="below"] {
+  opacity: 0;
+  transform: translate3d(0, 42px, 0) scale(0.94);
+}
+.scrollMotionReady [data-reveal="pop"][data-reveal-state="below"] {
+  transform: translate3d(0, 48px, 0) scale(0.89);
+}
+.scrollMotionReady [data-reveal="left"][data-reveal-state="below"] {
+  transform: translate3d(-44px, 24px, 0) scale(0.95);
+}
+.scrollMotionReady [data-reveal="right"][data-reveal-state="below"] {
+  transform: translate3d(44px, 24px, 0) scale(0.95);
+}
+.scrollMotionReady [data-reveal][data-reveal-state="above"] {
+  opacity: 0.22;
+  transform: translate3d(0, -28px, 0) scale(0.95);
+  transition-delay: 0ms;
+}
+.scrollMotionReady [data-reveal][data-reveal-state="visible"] {
+  opacity: 1;
+  transform: translate3d(0, 0, 0) scale(1);
+}
+.scrollMotionReady .portalCard[data-reveal-state="visible"]:hover,
+.scrollMotionReady .toolsCard[data-reveal-state="visible"]:hover,
+.scrollMotionReady .shopCard[data-reveal-state="visible"]:hover {
+  transform: translate3d(0, -4px, 0) scale(1);
+  transition-duration: 240ms;
+  transition-delay: 0ms;
+}
 @media (prefers-reduced-motion: reduce) {
+  .scrollMotionReady [data-reveal],
+  .scrollMotionReady [data-reveal][data-reveal-state] {
+    opacity: 1 !important;
+    transform: none !important;
+    transition: none !important;
+  }
+  .heroParticleCanvas {
+    display: none;
+  }
   .fileTile,
   .spinner,
   .ctaFileCard {

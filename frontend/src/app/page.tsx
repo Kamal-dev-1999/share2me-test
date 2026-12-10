@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, type CSSProperties, type FormEvent } from "react";
 import Link from "next/link";
 import Image from "next/image";
 import { useRouter } from "next/navigation";
@@ -23,6 +23,7 @@ import {
   Share2,
 } from "lucide-react";
 import HeroOrbitArt from "@/components/HeroOrbitArt";
+import ParticleHeroTitle from "@/components/ParticleHeroTitle";
 import { getBackendUrl } from "@/lib/backendUrl";
 import styles from "./landing.module.css";
 
@@ -62,12 +63,67 @@ export default function Home() {
   const [code, setCode] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  const rootRef = useRef<HTMLDivElement>(null);
   const heroRef = useRef<HTMLElement>(null);
   const heroCopyRef = useRef<HTMLDivElement>(null);
   const ctaVisualRef = useRef<HTMLDivElement>(null);
   const [heroOffscreen, setHeroOffscreen] = useState(false);
   const [ctaOffscreen, setCtaOffscreen] = useState(false);
   const [isScrolled, setIsScrolled] = useState(false);
+
+  // Bidirectional scroll choreography: items pop, slide, and sharpen from blur on entry,
+  // and soften back slightly when scrolled past the viewport edge.
+  useEffect(() => {
+    const root = rootRef.current;
+    if (!root || typeof window === "undefined") return;
+    const targets = Array.from(root.querySelectorAll<HTMLElement>("[data-reveal]"));
+    if (targets.length === 0) return;
+
+    const mq = window.matchMedia("(prefers-reduced-motion: reduce)");
+    if (mq.matches || typeof IntersectionObserver === "undefined") {
+      for (const el of targets) el.dataset.revealState = "visible";
+      return;
+    }
+
+    const viewportH = window.innerHeight || 800;
+    for (const el of targets) {
+      const rect = el.getBoundingClientRect();
+      if (el.dataset.reveal === "hero") {
+        el.dataset.revealState = rect.bottom <= 72 ? "above" : "visible";
+      } else if (rect.top >= viewportH * 0.94) {
+        el.dataset.revealState = "below";
+      } else if (rect.bottom <= 68) {
+        el.dataset.revealState = "above";
+      } else {
+        el.dataset.revealState = "visible";
+      }
+    }
+
+    root.classList.add(styles.scrollMotionReady);
+
+    const observer = new IntersectionObserver(
+      (entries) => {
+        const vh = window.innerHeight || 800;
+        for (const entry of entries) {
+          const el = entry.target as HTMLElement;
+          if (entry.isIntersecting) {
+            el.dataset.revealState = "visible";
+          } else if (entry.boundingClientRect.bottom <= 72) {
+            el.dataset.revealState = "above";
+          } else if (el.dataset.reveal !== "hero" && entry.boundingClientRect.top >= vh * 0.85) {
+            el.dataset.revealState = "below";
+          }
+        }
+      },
+      { rootMargin: "-44px 0px -6% 0px", threshold: [0, 0.02] },
+    );
+
+    for (const el of targets) observer.observe(el);
+    return () => {
+      observer.disconnect();
+      root.classList.remove(styles.scrollMotionReady);
+    };
+  }, []);
 
   // Switch top nav to transparent glass once the user starts scrolling.
   useEffect(() => {
@@ -136,7 +192,7 @@ export default function Home() {
   }
 
   return (
-    <div id="home-root" className={styles.page}>
+    <div id="home-root" ref={rootRef} className={styles.page}>
       <a href="#main-content" className={styles.skipLink}>
         Skip to content
       </a>
@@ -173,20 +229,14 @@ export default function Home() {
 
       <main id="main-content">
         <section ref={heroRef} className={styles.hero} aria-labelledby="hero-title">
-          <div ref={heroCopyRef} className={styles.heroCopy}>
+          <div ref={heroCopyRef} className={styles.heroCopy} data-reveal="hero">
             <span className={styles.eyebrow}>
               <span className={styles.miniIcon}>
                 <Zap size={14} fill="currentColor" />
               </span>{" "}
               LESS FRICTION. MORE CONNECTION.
             </span>
-            <h1 id="hero-title">
-              Big files.
-              <br />
-              Small effort.
-              <br />
-              <span>Just share.</span>
-            </h1>
+            <ParticleHeroTitle offscreen={heroOffscreen} />
             <p className={styles.heroDescription}>
               From your screen to theirs. Send files, photos, and text directly
               between devices. Private by design. Effortless by nature.
@@ -259,22 +309,22 @@ export default function Home() {
         </section>
 
         <div className={styles.trustStrip}>
-          <span>
+          <span data-reveal="pop" style={{ "--reveal-delay": "0ms" } as CSSProperties}>
             <ShieldCheck /> End-to-end encrypted P2P
           </span>
-          <span>
+          <span data-reveal="pop" style={{ "--reveal-delay": "70ms" } as CSSProperties}>
             <Copy /> Original quality, always
           </span>
-          <span>
+          <span data-reveal="pop" style={{ "--reveal-delay": "140ms" } as CSSProperties}>
             <Monitor /> Works in your browser
           </span>
-          <span>
+          <span data-reveal="pop" style={{ "--reveal-delay": "210ms" } as CSSProperties}>
             <Zap /> No P2P file size cap
           </span>
         </div>
 
         <section id="how-it-works" className={styles.howSection}>
-          <div className={styles.sectionHeading}>
+          <div className={styles.sectionHeading} data-reveal="up">
             <div>
               <p className={styles.eyebrow}>A SHORTER WAY FROM A TO B</p>
               <h2>
@@ -290,7 +340,7 @@ export default function Home() {
             </p>
           </div>
           <div className={styles.steps}>
-            <article className={styles.step}>
+            <article className={styles.step} data-reveal="pop" style={{ "--reveal-delay": "0ms" } as CSSProperties}>
               <div className={`${styles.stepVisual} ${styles.pickVisual}`}>
                 <div className={styles.demoFile}>
                   <span>
@@ -311,7 +361,7 @@ export default function Home() {
                 stay just as they are.
               </p>
             </article>
-            <article className={styles.step}>
+            <article className={styles.step} data-reveal="pop" style={{ "--reveal-delay": "110ms" } as CSSProperties}>
               <div className={`${styles.stepVisual} ${styles.codeVisual}`}>
                 <span className={styles.demoLabel}>
                   YOUR SHARE CODE · EXAMPLE
@@ -328,7 +378,7 @@ export default function Home() {
                 to join the transfer.
               </p>
             </article>
-            <article className={styles.step}>
+            <article className={styles.step} data-reveal="pop" style={{ "--reveal-delay": "220ms" } as CSSProperties}>
               <div className={`${styles.stepVisual} ${styles.deviceVisual}`}>
                 <div className={styles.device}>
                   <Monitor size={38} />
@@ -357,7 +407,7 @@ export default function Home() {
         </section>
 
         <section className={styles.moreSection} aria-labelledby="more-title">
-          <div className={styles.sectionHeading}>
+          <div className={styles.sectionHeading} data-reveal="up">
             <div>
               <p className={styles.eyebrow}>THERE’S MORE IN YOUR TOOLKIT</p>
               <h2 id="more-title">
@@ -372,7 +422,7 @@ export default function Home() {
             </p>
           </div>
           <div className={styles.featureGrid}>
-            <article className={styles.portalCard}>
+            <article className={styles.portalCard} data-reveal="left">
               <span className={styles.featureIcon}>
                 <Inbox size={26} />
               </span>
@@ -410,7 +460,12 @@ export default function Home() {
                   "Final assignment.pdf",
                   "Ready to print.docx",
                 ].map((file, i) => (
-                  <div className={styles.previewRow} key={file}>
+                  <div
+                    className={styles.previewRow}
+                    key={file}
+                    data-reveal="up"
+                    style={{ "--reveal-delay": `${140 + i * 80}ms` } as CSSProperties}
+                  >
                     <FileText
                       size={21}
                       style={{ color: ["#8354c6", "#dd737c", "#5287c9"][i] }}
@@ -422,7 +477,11 @@ export default function Home() {
               </div>
             </article>
             <div className={styles.sideFeatures}>
-              <article className={styles.toolsCard}>
+              <article
+                className={styles.toolsCard}
+                data-reveal="right"
+                style={{ "--reveal-delay": "80ms" } as CSSProperties}
+              >
                 <span className={styles.featureIcon}>
                   <Wrench size={24} />
                 </span>
@@ -439,7 +498,11 @@ export default function Home() {
                   Explore the tools
                 </Link>
               </article>
-              <article className={styles.shopCard}>
+              <article
+                className={styles.shopCard}
+                data-reveal="right"
+                style={{ "--reveal-delay": "180ms" } as CSSProperties}
+              >
                 <MapPin size={29} />
                 <div>
                   <h3>From screen to paper.</h3>
@@ -457,7 +520,7 @@ export default function Home() {
         </section>
 
         <section className={styles.faqSection} aria-labelledby="faq-title">
-          <div>
+          <div data-reveal="left">
             <p className={styles.eyebrow}>A FEW THINGS TO KNOW</p>
             <h2 id="faq-title">Glad you asked.</h2>
             <p>
@@ -467,8 +530,12 @@ export default function Home() {
             </p>
           </div>
           <div className={styles.questions}>
-            {questions.map(([question, answer]) => (
-              <details key={question}>
+            {questions.map(([question, answer], idx) => (
+              <details
+                key={question}
+                data-reveal="up"
+                style={{ "--reveal-delay": `${idx * 75}ms` } as CSSProperties}
+              >
                 <summary>
                   {question}
                   <Plus size={20} />
@@ -479,8 +546,16 @@ export default function Home() {
           </div>
         </section>
 
-        <section className={styles.finalCta} aria-labelledby="final-cta-title">
-          <div className={styles.ctaCopy}>
+        <section
+          className={styles.finalCta}
+          aria-labelledby="final-cta-title"
+          data-reveal="pop"
+        >
+          <div
+            className={styles.ctaCopy}
+            data-reveal="left"
+            style={{ "--reveal-delay": "70ms" } as CSSProperties}
+          >
             <span className={styles.eyebrow}>LESS WAITING. MORE SHARING.</span>
             <h2 id="final-cta-title">Send something good.</h2>
             <p>Your next connection is just a code away.</p>
@@ -494,6 +569,8 @@ export default function Home() {
           <div
             ref={ctaVisualRef}
             className={`${styles.ctaVisual} ${ctaOffscreen ? styles.pausedAnimation : ""}`}
+            data-reveal="right"
+            style={{ "--reveal-delay": "150ms" } as CSSProperties}
             aria-hidden="true"
           >
             <div className={styles.ctaOrb} />
@@ -517,7 +594,7 @@ export default function Home() {
           </div>
         </section>
       </main>
-      <footer className={styles.footer}>
+      <footer className={styles.footer} data-reveal="up">
         <Brand />
         <p>A little less friction between people.</p>
         <nav aria-label="Footer">
