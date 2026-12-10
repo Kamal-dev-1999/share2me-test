@@ -1,18 +1,13 @@
 "use client";
 
-import { useEffect, useRef, useState, type CSSProperties, type FormEvent } from "react";
+import { useEffect, useRef, useState, type FormEvent } from "react";
 import Link from "next/link";
 import Image from "next/image";
 import { useRouter } from "next/navigation";
 import { signIn, useSession } from "next-auth/react";
 import {
   FileText,
-  FileType2,
   ImageIcon,
-  Film,
-  FileSpreadsheet,
-  AlignLeft,
-  PenTool,
   Zap,
   ShieldCheck,
   LockKeyhole,
@@ -27,75 +22,9 @@ import {
   LoaderCircle,
   Share2,
 } from "lucide-react";
+import HeroOrbitArt from "@/components/HeroOrbitArt";
 import { getBackendUrl } from "@/lib/backendUrl";
 import styles from "./landing.module.css";
-
-const files = [
-  {
-    label: "PDF",
-    icon: FileText,
-    color: "#ef555e",
-    x: "16%",
-    y: "28%",
-    angle: "-12deg",
-  },
-  {
-    label: "DOCX",
-    icon: FileType2,
-    color: "#4385ef",
-    x: "43%",
-    y: "9%",
-    angle: "8deg",
-  },
-  {
-    label: "TXT",
-    icon: AlignLeft,
-    color: "#73808f",
-    x: "76%",
-    y: "17%",
-    angle: "12deg",
-  },
-  {
-    label: "XLSX",
-    icon: FileSpreadsheet,
-    color: "#24b880",
-    x: "91%",
-    y: "46%",
-    angle: "10deg",
-  },
-  {
-    label: "JPG",
-    icon: ImageIcon,
-    color: "#efa629",
-    x: "78%",
-    y: "77%",
-    angle: "-9deg",
-  },
-  {
-    label: "PNG",
-    icon: ImageIcon,
-    color: "#9560e8",
-    x: "48%",
-    y: "88%",
-    angle: "8deg",
-  },
-  {
-    label: "GIF",
-    icon: Film,
-    color: "#e25caa",
-    x: "17%",
-    y: "72%",
-    angle: "-10deg",
-  },
-  {
-    label: "SVG",
-    icon: PenTool,
-    color: "#7164de",
-    x: "6%",
-    y: "49%",
-    angle: "-8deg",
-  },
-];
 
 const questions = [
   [
@@ -133,7 +62,8 @@ export default function Home() {
   const [code, setCode] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
-  const heroArtRef = useRef<HTMLDivElement>(null);
+  const heroRef = useRef<HTMLElement>(null);
+  const heroCopyRef = useRef<HTMLDivElement>(null);
   const ctaVisualRef = useRef<HTMLDivElement>(null);
   const [heroOffscreen, setHeroOffscreen] = useState(false);
   const [ctaOffscreen, setCtaOffscreen] = useState(false);
@@ -157,7 +87,7 @@ export default function Home() {
     const observer = new IntersectionObserver(
       (entries) => {
         for (const entry of entries) {
-          if (entry.target === heroArtRef.current) {
+          if (entry.target === heroRef.current) {
             setHeroOffscreen(!entry.isIntersecting);
           } else if (entry.target === ctaVisualRef.current) {
             setCtaOffscreen(!entry.isIntersecting);
@@ -166,7 +96,7 @@ export default function Home() {
       },
       { rootMargin: "200px 0px" },
     );
-    if (heroArtRef.current) observer.observe(heroArtRef.current);
+    if (heroRef.current) observer.observe(heroRef.current);
     if (ctaVisualRef.current) observer.observe(ctaVisualRef.current);
     return () => observer.disconnect();
   }, []);
@@ -242,8 +172,8 @@ export default function Home() {
       </header>
 
       <main id="main-content">
-        <section className={styles.hero} aria-labelledby="hero-title">
-          <div className={styles.heroCopy}>
+        <section ref={heroRef} className={styles.hero} aria-labelledby="hero-title">
+          <div ref={heroCopyRef} className={styles.heroCopy}>
             <span className={styles.eyebrow}>
               <span className={styles.miniIcon}>
                 <Zap size={14} fill="currentColor" />
@@ -321,53 +251,11 @@ export default function Home() {
               Free P2P sharing
             </p>
           </div>
-          <div
-            ref={heroArtRef}
-            className={`${styles.heroArt} ${heroOffscreen ? styles.pausedAnimation : ""}`}
-            role="img"
-            aria-label="Documents, photos, and videos orbit the Share2Me logo, illustrating direct sharing between devices"
-          >
-            <div className={styles.artWash} />
-            <div className={styles.orbitOuter} />
-            <div className={styles.orbitInner} />
-            <div className={styles.artLabel}>
-              <LockKeyhole size={14} /> Yours. All the way.
-            </div>
-            <div className={styles.logoCore}>
-              <Image src="/logo.png" alt="" width={116} height={116} priority />
-            </div>
-            {files.map(({ label, icon: Icon, color, x, y, angle }, index) => (
-              <div
-                key={label}
-                className={styles.filePosition}
-                style={
-                  {
-                    left: x,
-                    top: y,
-                    "--tile-color": color,
-                    "--tilt": angle,
-                    "--delay": `${index * -0.65}s`,
-                  } as CSSProperties
-                }
-              >
-                <div className={styles.fileTile}>
-                  <Icon size={27} strokeWidth={1.7} />
-                  <span>{label}</span>
-                </div>
-              </div>
-            ))}
-            <span className={styles.sparkleOne}>✦</span>
-            <span className={styles.sparkleTwo}>✧</span>
-            <div className={styles.transferNote}>
-              <span className={styles.transferCheck}>
-                <Check size={18} />
-              </span>
-              <div>
-                <strong>A little closer. A lot simpler.</strong>
-                <span>Any file. Any device.</span>
-              </div>
-            </div>
-          </div>
+          <HeroOrbitArt
+            heroRef={heroRef}
+            copyRef={heroCopyRef}
+            offscreen={heroOffscreen}
+          />
         </section>
 
         <div className={styles.trustStrip}>

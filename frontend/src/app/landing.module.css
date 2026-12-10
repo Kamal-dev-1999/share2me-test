@@ -294,7 +294,24 @@
 }
 .filePosition {
   position: absolute;
-  transform: translate(-50%, -50%);
+  padding: 0;
+  margin: 0;
+  border: 0;
+  background: transparent;
+  z-index: 3;
+  transform: translate3d(-50%, -50%, 0) rotate(var(--tilt));
+  transform-origin: center center;
+  touch-action: manipulation;
+  will-change: transform;
+}
+.filePosition:focus-visible {
+  border-radius: 20px;
+}
+.filePositionFallen .fileTile {
+  box-shadow:
+    0 10px 18px rgba(41, 27, 61, 0.16),
+    inset 0 1px 1px rgba(255, 255, 255, 0.88),
+    inset 0 -4px 8px rgba(27, 15, 48, 0.14);
 }
 .fileTile {
   width: 69px;
@@ -319,10 +336,37 @@
   border: 1px solid #ffffff80;
   animation: floatTile 6s ease-in-out infinite;
   animation-delay: var(--delay);
-  transform: translate3d(0, 0, 0) rotate(var(--tilt));
+  transform: translate3d(0, 0, 0);
   will-change: transform;
   backface-visibility: hidden;
   contain: layout style paint;
+}
+.fileTilePhysics {
+  animation: none;
+  transform: translate3d(0, 0, 0);
+}
+.resetOrbitButton {
+  position: absolute;
+  left: 3%;
+  top: -3%;
+  z-index: 25;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 12px;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 255, 255, 0.85);
+  background: rgba(255, 255, 255, 0.86);
+  box-shadow: 0 6px 18px rgba(49, 25, 77, 0.08);
+  color: var(--ink);
+  font-size: 11.5px;
+  font-weight: 600;
+  transition: transform 0.18s ease, background-color 0.18s ease, box-shadow 0.18s ease;
+}
+.resetOrbitButton:hover {
+  background: #ffffff;
+  transform: translateY(-1px);
+  box-shadow: 0 8px 22px rgba(49, 25, 77, 0.12);
 }
 .fileTile span {
   font-size: 10px;
@@ -358,6 +402,7 @@
   position: absolute;
   bottom: -13px;
   right: 0;
+  z-index: 4;
   display: flex;
   align-items: center;
   gap: 11px;
@@ -954,10 +999,10 @@
 @keyframes floatTile {
   0%,
   100% {
-    transform: translate3d(0, 0, 0) rotate(var(--tilt));
+    transform: translate3d(0, 0, 0);
   }
   50% {
-    transform: translate3d(0, -9px, 0) rotate(var(--tilt));
+    transform: translate3d(0, -9px, 0);
   }
 }
 /* Frosted surfaces share a light-catching rim and a restrained depth shadow.
@@ -1328,6 +1373,10 @@
   .artLabel {
     font-size: 10px;
     right: 3%;
+  }
+  .resetOrbitButton {
+    font-size: 10.5px;
+    padding: 5px 10px;
   }
   .receiveBar {
     align-items: stretch;
