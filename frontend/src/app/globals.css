@@ -112,18 +112,15 @@
     body:has(> nav[aria-label="Primary"].fixed) { padding-left: 96px; }
   }
 
-  /* Mobile: the rail becomes a floating bottom pill — reserve space for it.
-     Exclude home page so it acts as a fixed, non-scrolling single viewport. */
+  /* Mobile: reserve space for the floating dock. Home has its own footer spacing. */
   @media (max-width: 1023.98px) {
     body:not(:has(#home-root)) { padding-bottom: 96px; }
 
-    /* Prevent mobile scroll / bounce animation on Home */
+    /* The landing page scrolls naturally; leave room for the mobile dock. */
     html:has(#home-root),
     body:has(#home-root) {
-      overflow: hidden !important;
-      overscroll-behavior: none !important;
-      height: 100% !important;
-      height: 100dvh !important;
+      overflow-x: clip;
+      height: auto;
     }
 
     /* iOS Safari auto-zooms when a focused field is under 16px — force all

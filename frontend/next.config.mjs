@@ -1,6 +1,9 @@
 /** @type {import('next').NextConfig} */
 const nextConfig = {
   reactStrictMode: false,
+  // Resolve metadata before sending HTML. Streaming metadata in Next 15 can
+  // hydrate its outlet against a script node instead of its Suspense boundary.
+  htmlLimitedBots: /.*/,
   distDir: process.env.NEXT_BUILD_DIR || '.next',
   // 'standalone' mode bundles only the necessary files to run the app.
   // Required by the production Dockerfile for a minimal image size (~50MB vs 400MB+).
@@ -47,6 +50,12 @@ const nextConfig = {
 
   async headers() {
     return [
+      // Earlier dev responses cached unversioned Webpack chunks for a year.
+      // Evict that HTTP cache on a fresh document load, without clearing cookies
+      // or local storage. Production keeps its normal content-hashed caching.
+      ...(process.env.NODE_ENV === "development"
+        ? [{ source: "/", headers: [{ key: "Clear-Site-Data", value: '"cache"' }] }]
+        : []),
       {
         // Immutable cache for heavy static public worker assets (do NOT include worker.js as it changes)
         source: "/(pdf\\.worker\\.min\\.mjs|workers/pdf-lib\\.min\\.js|Share2Me-PrintAgent\\.exe)",
@@ -68,12 +77,15 @@ const nextConfig = {
         ],
       },
       {
-        // Immutable cache for content-hashed static assets
+        // Only production chunks are content-hashed. Dev chunk names are reused
+        // across builds; caching them mixes module factories from different builds.
         source: "/_next/static/:path*",
         headers: [
           {
             key: "Cache-Control",
-            value: "public, max-age=31536000, immutable",
+            value: process.env.NODE_ENV === "development"
+              ? "no-store, must-revalidate"
+              : "public, max-age=31536000, immutable",
           },
         ],
       },
