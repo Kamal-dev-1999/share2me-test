@@ -61,7 +61,6 @@
 }
 .header,
 .hero,
-.receiveBar,
 .trustStrip,
 .howSection,
 .moreSection,
@@ -113,13 +112,16 @@
 .account {
   display: flex;
   align-items: center;
-  gap: 25px;
+  gap: 22px;
+  flex-shrink: 0;
 }
 .login {
   background: none;
   border: 0;
   padding: 10px 0;
   color: var(--ink);
+  white-space: nowrap;
+  flex-shrink: 0;
 }
 .smallButton {
   border: 1px solid #3c2d4e25;
@@ -129,6 +131,8 @@
   font-size: 14px;
   font-weight: 600;
   background: #ffffff60;
+  white-space: nowrap;
+  flex-shrink: 0;
 }
 .smallButton:hover {
   background: white;
@@ -136,10 +140,14 @@
 .hero {
   display: grid;
   grid-template-columns: 1.05fr 1fr;
-  gap: 48px;
+  gap: 40px;
   align-items: center;
-  min-height: 635px;
-  padding: 64px 0 55px;
+  min-height: 540px;
+  padding: 28px 0 42px;
+}
+.heroCopy {
+  min-width: 0;
+  max-width: 500px;
 }
 .eyebrow {
   font-size: 11px;
@@ -158,26 +166,26 @@
   color: #8056b2;
 }
 .hero h1 {
-  font-size: clamp(54px, 5.3vw, 77px);
-  line-height: 1.045;
-  letter-spacing: -4px;
+  font-size: clamp(46px, 4.7vw, 68px);
+  line-height: 1.05;
+  letter-spacing: -2.8px;
   font-weight: 600;
-  margin: 22px 0;
+  margin: 16px 0;
 }
 .hero h1 > span {
   color: var(--purple);
 }
 .heroDescription {
-  font-size: 17px;
-  line-height: 1.8;
+  font-size: 16px;
+  line-height: 1.65;
   color: var(--muted);
-  max-width: 425px;
+  max-width: 440px;
 }
 .heroActions {
   display: flex;
   gap: 12px;
   align-items: center;
-  margin-top: 30px;
+  margin-top: 22px;
 }
 .primaryButton,
 .secondaryButton {
@@ -382,44 +390,50 @@
   position: relative;
   border: 1px solid white;
   box-shadow: 0 7px 25px #5e387d06;
-  border-radius: 20px;
+  border-radius: 18px;
   display: flex;
-  justify-content: space-between;
-  align-items: center;
-  gap: 25px;
-  padding: 26px 30px;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 12px;
+  margin-top: 18px;
+  padding: 16px 18px;
+  width: 100%;
   background: #ffffffa8;
-  scroll-margin-top: 30px;
+  scroll-margin-top: 116px;
+  text-align: left;
 }
 .receiveIntro {
   display: flex;
   align-items: center;
-  gap: 15px;
+  gap: 12px;
 }
 .receiveIcon {
-  width: 48px;
-  height: 48px;
-  border-radius: 15px;
+  width: 40px;
+  height: 40px;
+  border-radius: 12px;
   background: #eee7f8;
   color: #825daf;
   display: grid;
   place-items: center;
+  flex-shrink: 0;
 }
 .receiveIntro h2 {
-  font-size: 17px;
+  font-size: 16px;
   letter-spacing: -0.4px;
-  line-height: 1.5;
+  line-height: 1.35;
 }
 .receiveIntro p {
-  font-size: 13px;
+  font-size: 12px;
   color: var(--muted);
-  margin-top: 2px;
+  margin-top: 1px;
 }
 .codeForm {
   display: flex;
+  align-items: stretch;
   position: relative;
   gap: 8px;
-  min-width: 425px;
+  width: 100%;
+  min-width: 0;
 }
 .codeForm input {
   background: #f8f6fb;
@@ -427,7 +441,7 @@
   border-radius: 11px;
   min-width: 0;
   flex: 1;
-  padding: 12px 15px;
+  padding: 10px 13px;
   font-size: 14px;
   letter-spacing: 0.5px;
   color: var(--ink);
@@ -449,25 +463,20 @@
   border-radius: 11px;
   background: #ede5f7;
   color: #634389;
-  padding: 12px 23px;
+  padding: 10px 18px;
   font-weight: 600;
   font-size: 14px;
-  min-width: 111px;
+  min-width: 98px;
+  flex-shrink: 0;
 }
 .codeForm button:hover {
   background: #e0d2f0;
 }
 .formError {
-  position: absolute;
-  top: 100%;
-  left: 0;
   font-size: 12px;
   color: #a12b47;
-  max-width: 100%;
-  padding-top: 3px;
-}
-.receiveBarWithError {
-  padding-bottom: 48px;
+  line-height: 1.4;
+  margin-top: -2px;
 }
 .trustStrip {
   display: flex;
@@ -491,7 +500,7 @@
 }
 .howSection {
   padding: 100px 0 95px;
-  scroll-margin-top: 20px;
+  scroll-margin-top: 108px;
 }
 .sectionHeading {
   display: flex;
@@ -1003,18 +1012,37 @@
     0 12px 26px rgba(78, 50, 108, 0.07);
 }
 .header {
+  position: sticky;
+  top: 16px;
+  z-index: 40;
   height: 86px;
   margin-top: 24px;
   padding-inline: 24px;
   border-radius: 24px;
-  background: linear-gradient(120deg, rgba(255, 255, 255, 0.9), rgba(255, 255, 255, 0.72));
-  border: 1px solid rgba(255, 255, 255, 0.65);
-  transition: box-shadow 0.24s ease;
+  background-color: rgba(255, 255, 255, 0.86);
+  border: 1px solid rgba(255, 255, 255, 0.72);
+  transition: background-color 240ms ease, border-color 240ms ease, box-shadow 240ms ease;
 }
 .header:hover {
   box-shadow:
     0 6px 20px rgba(75, 49, 104, 0.06),
     inset 0 1px 0 rgba(255, 255, 255, 0.9);
+}
+.headerScrolled {
+  background-color: rgba(255, 255, 255, 0.24);
+  border-color: rgba(255, 255, 255, 0.42);
+  box-shadow:
+    0 8px 24px rgba(36, 27, 56, 0.06),
+    inset 0 1px 0 rgba(255, 255, 255, 0.55);
+  backdrop-filter: blur(10px) saturate(135%);
+  -webkit-backdrop-filter: blur(10px) saturate(135%);
+}
+.headerScrolled .smallButton {
+  background: rgba(255, 255, 255, 0.42);
+  border-color: rgba(255, 255, 255, 0.55);
+}
+.headerScrolled .smallButton:hover {
+  background: rgba(255, 255, 255, 0.88);
 }
 .receiveBar {
   background: linear-gradient(120deg, rgba(255, 255, 255, 0.88), rgba(255, 255, 255, 0.68));
@@ -1107,9 +1135,10 @@
 }
 @media (max-width: 760px) {
   .header {
-    margin-top: 14px;
+    top: 8px;
+    margin-top: 8px;
     padding-inline: 14px;
-    border-radius: 20px;
+    border-radius: 18px;
   }
 }
 @media (min-width: 1600px) {
@@ -1123,7 +1152,6 @@
 @media (max-width: 1100px) {
   .header,
   .hero,
-  .receiveBar,
   .trustStrip,
   .howSection,
   .moreSection,
@@ -1136,7 +1164,7 @@
     gap: 30px;
   }
   .hero h1 {
-    font-size: 62px;
+    font-size: 54px;
   }
   .heroActions {
     gap: 8px;
@@ -1150,14 +1178,8 @@
     margin-left: 0;
     gap: 22px;
   }
-  .codeForm {
-    min-width: 360px;
-  }
   .heroArt {
     max-width: 410px;
-  }
-  .receiveBar {
-    padding-inline: 22px;
   }
   .receiveIntro p {
     font-size: 12px;
@@ -1186,7 +1208,6 @@
 @media (max-width: 760px) {
   .header,
   .hero,
-  .receiveBar,
   .trustStrip,
   .howSection,
   .moreSection,
@@ -1196,37 +1217,44 @@
     width: calc(100% - 40px);
   }
   .header {
-    height: 82px;
-    gap: 10px;
+    width: calc(100% - 28px);
+    height: 60px;
+    gap: 8px;
+    padding-inline: 12px;
+    border-radius: 18px;
   }
   .brand {
-    font-size: 20px;
+    font-size: 17px;
+    gap: 8px;
   }
   .brand img {
-    width: 33px;
-    height: 33px;
-    border-radius: 10px;
+    width: 28px;
+    height: 28px;
+    border-radius: 9px;
   }
   .navigation {
     display: none;
   }
   .account {
-    gap: 15px;
+    gap: 10px;
   }
   .smallButton {
-    padding: 8px 14px;
+    padding: 7px 12px;
     font-size: 12px;
   }
   .login {
     font-size: 12px;
+    padding: 6px 4px;
   }
   .hero {
     grid-template-columns: 1fr;
-    gap: 35px;
-    padding: 42px 0 48px;
+    gap: 24px;
+    min-height: auto;
+    padding: 16px 0 28px;
   }
   .heroCopy {
     max-width: 520px;
+    width: 100%;
     margin: auto;
     text-align: center;
   }
@@ -1238,24 +1266,31 @@
     justify-content: center;
   }
   .hero h1 {
-    font-size: 65px;
-    letter-spacing: -3px;
-    margin: 21px 0;
+    font-size: clamp(36px, 10vw, 48px);
+    line-height: 1.05;
+    letter-spacing: -1.8px;
+    margin: 10px 0;
   }
   .heroDescription {
-    font-size: 16px;
-    max-width: 400px;
+    font-size: 14px;
+    line-height: 1.5;
+    max-width: 340px;
     margin-inline: auto !important;
   }
   .heroActions {
     justify-content: center;
     gap: 10px;
-    margin-top: 25px;
+    margin-top: 14px;
+  }
+  .heroActions .primaryButton {
+    width: 100%;
+    min-height: 44px;
+    padding: 10px 20px;
   }
   .microcopy {
     justify-content: center;
     font-size: 10px;
-    margin-top: 16px !important;
+    margin-top: 12px !important;
   }
   .heroArt {
     max-width: 370px;
@@ -1295,40 +1330,43 @@
     right: 3%;
   }
   .receiveBar {
-    flex-direction: column;
     align-items: stretch;
-    gap: 20px;
-    padding: 23px 20px;
+    gap: 10px;
+    margin-top: 12px;
+    padding: 12px 14px;
+    border-radius: 16px;
   }
   .receiveIntro h2 {
-    font-size: 18px;
+    font-size: 15px;
   }
   .receiveIntro p {
-    font-size: 12px;
+    font-size: 11px;
   }
   .receiveIcon {
-    width: 43px;
-    height: 43px;
+    width: 34px;
+    height: 34px;
+    border-radius: 10px;
   }
   .codeForm {
     min-width: 0;
+    width: 100%;
+    gap: 6px;
+    flex-wrap: nowrap;
   }
   .codeForm input {
-    width: 100px;
-    padding-inline: 11px;
-    font-size: 14px;
+    min-width: 0;
+    flex: 1;
+    padding: 9px 11px;
   }
   .codeForm button {
-    padding-inline: 14px;
-    min-width: 90px;
+    padding: 9px 14px;
+    min-width: 82px;
     font-size: 13px;
+    flex-shrink: 0;
   }
   .formError {
     font-size: 11px;
     line-height: 1.4;
-  }
-  .receiveBarWithError {
-    padding-bottom: 58px;
   }
   .trustStrip {
     display: grid;
@@ -1507,6 +1545,16 @@
   font-size: 0.875rem;
 }
 @media (max-width: 760px) {
+  .login,
+  .smallButton {
+    font-size: 12.5px;
+  }
+  .codeForm button {
+    font-size: 13px;
+  }
+  .receiveIntro p {
+    font-size: 11.5px;
+  }
   .heroCopy > .eyebrow {
     font-size: 0.65rem;
   }
@@ -1515,6 +1563,7 @@
   }
   .microcopy {
     flex-wrap: wrap;
+    font-size: 11px;
   }
   .trustStrip {
     gap: 17px 16px;
@@ -1523,14 +1572,19 @@
     align-items: flex-start;
   }
   .formError {
-    position: static;
-    flex-basis: 100%;
+    font-size: 11px;
   }
-  .codeForm {
-    flex-wrap: wrap;
+}
+@media (max-width: 360px) {
+  .brand {
+    font-size: 15.5px;
   }
-  .receiveBarWithError {
-    padding-bottom: 23px;
+  .login,
+  .smallButton {
+    font-size: 11.5px;
+  }
+  .smallButton {
+    padding: 6px 10px;
   }
 }
 .finalCta {

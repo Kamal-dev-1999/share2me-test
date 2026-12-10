@@ -1,10 +1,12 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { motion } from "framer-motion";
-import { Search, ShieldCheck, Sparkles, Zap, ArrowRight, X } from "lucide-react";
+import {
+  Search, ShieldCheck, Sparkles, Zap, ArrowRight, X,
+  LayoutGrid, ChevronLeft, ChevronRight, SlidersHorizontal,
+} from "lucide-react";
 import {
   PDF_TOOLS,
   TOOL_CATEGORIES,
@@ -189,7 +191,34 @@ const DEFAULT_3D_STYLE = {
 export default function ToolsLanding() {
   const [filter, setFilter] = useState<CategoryFilter>("all");
   const [query, setQuery] = useState("");
+  const [categorySheetOpen, setCategorySheetOpen] = useState(false);
+  const [stickySearchOpen, setStickySearchOpen] = useState(false);
+  const [heroSearchHidden, setHeroSearchHidden] = useState(false);
+  const [canScrollLeft, setCanScrollLeft] = useState(false);
+  const [canScrollRight, setCanScrollRight] = useState(false);
+
   const searchRef = useRef<HTMLInputElement>(null);
+  const stickySearchRef = useRef<HTMLInputElement>(null);
+  const heroSearchContainerRef = useRef<HTMLDivElement>(null);
+  const stickyNavRef = useRef<HTMLElement>(null);
+  const gridTopRef = useRef<HTMLDivElement>(null);
+  const railRef = useRef<HTMLDivElement>(null);
+  const chipRefs = useRef<Record<string, HTMLButtonElement | null>>({});
+
+  const categoryCounts = useMemo(() => {
+    const counts: Record<string, number> = {};
+    for (const t of CORE_TOOLS) {
+      counts[t.category] = (counts[t.category] || 0) + 1;
+    }
+    return counts;
+  }, []);
+
+  const syncRailArrows = useCallback(() => {
+    const el = railRef.current;
+    if (!el) return;
+    setCanScrollLeft(el.scrollLeft > 8);
+    setCanScrollRight(el.scrollLeft + el.clientWidth < el.scrollWidth - 8);
+  }, []);
 
   useEffect(() => {
     if (typeof window === "undefined") return;
@@ -197,15 +226,96 @@ export default function ToolsLanding() {
     if (cat && TOOL_CATEGORIES.some((c) => c.key === cat)) {
       setFilter(cat);
     }
+    const onPopState = () => {
+      const nextCat = new URLSearchParams(window.location.search).get("category") as ToolCategory | null;
+      if (nextCat && TOOL_CATEGORIES.some((c) => c.key === nextCat)) {
+        setFilter(nextCat);
+      } else {
+        setFilter("all");
+      }
+    };
     const onKeyDown = (e: KeyboardEvent) => {
       if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k") {
         e.preventDefault();
-        searchRef.current?.focus();
+        if (heroSearchHidden) {
+          setStickySearchOpen(true);
+          requestAnimationFrame(() => stickySearchRef.current?.focus());
+        } else {
+          searchRef.current?.focus();
+        }
+      } else if (e.key === "Escape") {
+        setCategorySheetOpen(false);
+        setStickySearchOpen(false);
       }
     };
+    window.addEventListener("popstate", onPopState);
     window.addEventListener("keydown", onKeyDown);
-    return () => window.removeEventListener("keydown", onKeyDown);
+    return () => {
+      window.removeEventListener("popstate", onPopState);
+      window.removeEventListener("keydown", onKeyDown);
+    };
+  }, [heroSearchHidden]);
+
+  // Show compact Search button inside sticky bar once hero search scrolls out of view.
+  useEffect(() => {
+    const el = heroSearchContainerRef.current;
+    if (!el || typeof IntersectionObserver === "undefined") return;
+    const observer = new IntersectionObserver(
+      ([entry]) => {
+        const hidden = !entry.isIntersecting;
+        setHeroSearchHidden(hidden);
+        if (!hidden) setStickySearchOpen(false);
+      },
+      { threshold: 0 },
+    );
+    observer.observe(el);
+    return () => observer.disconnect();
   }, []);
+
+  useEffect(() => {
+    syncRailArrows();
+    window.addEventListener("resize", syncRailArrows, { passive: true });
+    return () => window.removeEventListener("resize", syncRailArrows);
+  }, [syncRailArrows]);
+
+  // Keep active category chip smoothly centered inside the horizontal strip.
+  useEffect(() => {
+    const activeChip = chipRefs.current[filter];
+    if (activeChip && typeof activeChip.scrollIntoView === "function") {
+      activeChip.scrollIntoView({ behavior: "smooth", inline: "center", block: "nearest" });
+    }
+  }, [filter]);
+
+  const handleSelectCategory = useCallback((next: CategoryFilter, fromSheet = false) => {
+    setFilter(next);
+    if (query) setQuery("");
+    if (fromSheet) setCategorySheetOpen(false);
+
+    if (typeof window !== "undefined") {
+      const url = next === "all" ? "/tools" : `/tools?category=${encodeURIComponent(next)}`;
+      window.history.replaceState(null, "", url);
+
+      // If user already scrolled deep into the grid, bring top of filtered tools cleanly below sticky bar.
+      const gridEl = gridTopRef.current;
+      const navHeight = stickyNavRef.current?.offsetHeight || 64;
+      if (gridEl) {
+        const rect = gridEl.getBoundingClientRect();
+        if (rect.top < navHeight) {
+          const targetY = Math.max(0, window.scrollY + rect.top - navHeight - 16);
+          window.scrollTo({ top: targetY, behavior: "smooth" });
+        }
+      }
+    }
+  }, [query]);
+
+  const scrollRail = useCallback((direction: "left" | "right") => {
+    const el = railRef.current;
+    if (!el) return;
+    const delta = Math.max(220, Math.round(el.clientWidth * 0.65));
+    el.scrollBy({ left: direction === "left" ? -delta : delta, behavior: "smooth" });
+  }, []);
+
+  const activeCategoryLabel = filter === "all" ? "All Tools" : categoryLabel(filter);
 
   const visibleTools = useMemo(() => {
     const q = query.trim().toLowerCase();
@@ -235,27 +345,27 @@ export default function ToolsLanding() {
   return (
     <div className="min-h-screen bg-background flex flex-col text-on-surface font-body">
 
-      {/* HERO */}
+      {/* COMPACT HERO */}
       <section className="w-full border-b border-hairline bg-surface">
-        <div className="max-w-[1440px] mx-auto px-5 md:px-8 lg:px-12 py-8 md:py-10">
-          <div className="flex flex-col md:flex-row md:items-end md:justify-between gap-4 mb-5">
+        <div className="max-w-[1440px] mx-auto px-4 sm:px-6 md:px-8 lg:px-12 py-5 md:py-8">
+          <div className="flex flex-col md:flex-row md:items-end md:justify-between gap-3 md:gap-4 mb-4">
             <div className="min-w-0">
-              <div className="flex items-center gap-2 mb-2 flex-wrap">
+              <div className="flex items-center gap-2 mb-1.5 flex-wrap">
                 <span className="status-pill text-[12px]">
                   <span className="status-dot status-dot-success" />
                   {READY_COUNT} tools ready
                 </span>
-                <span className="text-[12px] text-on-surface-variant">·</span>
-                <span className="text-[12px] text-on-surface-variant">All outputs share directly via P2P & Print Shop</span>
+                <span className="text-[12px] text-on-surface-variant hidden sm:inline">·</span>
+                <span className="text-[12px] text-on-surface-variant hidden sm:inline">All outputs share directly via P2P &amp; Print Shop</span>
               </div>
-              <h1 className="text-[26px] md:text-[32px] font-semibold text-on-surface leading-tight tracking-tight">
+              <h1 className="text-[24px] md:text-[32px] font-semibold text-on-surface leading-tight tracking-tight">
                 File, PDF &amp; Studio Tools
               </h1>
-              <p className="text-[13px] md:text-[14px] text-on-surface-variant mt-1 max-w-[640px]">
-                PDFs, images, ZIP archives, encryption, screen &amp; audio capture, QR codes, invoices, CSV/JSON &amp; dev utilities — fast, private, browser-native.
+              <p className="text-[13px] md:text-[14px] text-on-surface-variant mt-1 max-w-[640px] line-clamp-2 sm:line-clamp-none">
+                PDFs, images, ZIP archives, encryption, capture, QR codes, invoices &amp; dev utilities — fast, private, browser-native.
               </p>
             </div>
-            <div className="flex flex-wrap items-center gap-2">
+            <div className="hidden sm:flex flex-wrap items-center gap-2 shrink-0">
               <span className="chip-outline"><ShieldCheck className="w-3 h-3 mr-1" strokeWidth={2} /> In-browser</span>
               <span className="chip-outline"><Zap className="w-3 h-3 mr-1" strokeWidth={2} /> No sign-up</span>
               <span className="chip-yellow">Free</span>
@@ -263,10 +373,10 @@ export default function ToolsLanding() {
           </div>
 
           {/* Search Input Bar */}
-          <div className="max-w-2xl">
+          <div ref={heroSearchContainerRef} className="max-w-2xl">
             <div className="flex items-center bg-surface border-2 border-ink rounded-2xl overflow-hidden shadow-sm focus-within:shadow-md focus-within:border-black transition-all">
-              <div className="pl-4 pr-2 py-3 flex items-center">
-                <Search className="w-5 h-5 text-on-surface-variant" strokeWidth={2.2} />
+              <div className="pl-3.5 sm:pl-4 pr-2 py-2.5 sm:py-3 flex items-center">
+                <Search className="w-4 h-4 sm:w-5 sm:h-5 text-on-surface-variant" strokeWidth={2.2} />
               </div>
               <input
                 ref={searchRef}
@@ -278,16 +388,17 @@ export default function ToolsLanding() {
                 maxLength={100}
                 value={query}
                 onChange={(e) => setQuery(e.target.value)}
-                placeholder="Search 85+ tools — zip, encrypt, image compress, qr, n-up pdf, invoice, screen record… (Ctrl+K)"
-                className="flex-1 bg-transparent border-none py-3.5 pr-4 text-base font-medium text-ink placeholder:text-outline focus:outline-none focus:ring-0 w-full min-w-0"
+                placeholder={`Search ${CORE_TOOLS.length}+ tools — merge, compress, zip, qr… (Ctrl+K)`}
+                className="flex-1 bg-transparent border-none py-2.5 sm:py-3 pr-3 sm:pr-4 text-sm sm:text-base font-medium text-ink placeholder:text-outline focus:outline-none focus:ring-0 w-full min-w-0"
               />
               {query && (
                 <button
                   suppressHydrationWarning
                   onClick={() => setQuery("")}
-                  className="text-xs font-bold text-on-surface-variant hover:text-on-surface px-4 py-3 flex items-center gap-1 transition-colors shrink-0"
+                  className="text-xs font-bold text-on-surface-variant hover:text-on-surface px-3 sm:px-4 py-2.5 flex items-center gap-1 transition-colors shrink-0"
                 >
-                  <X className="w-4 h-4" /> Clear
+                  <X className="w-4 h-4" />
+                  <span className="hidden sm:inline">Clear</span>
                 </button>
               )}
             </div>
@@ -295,35 +406,245 @@ export default function ToolsLanding() {
         </div>
       </section>
 
-      {/* CATEGORY TABS */}
-      <section className="w-full bg-background border-b border-hairline sticky top-0 z-40">
-        <div className="max-w-[1440px] mx-auto px-5 md:px-8 lg:px-12 py-3">
-          <div className="flex flex-wrap items-center gap-2">
-            <FilterChip
-              active={filter === "all"}
-              onClick={() => setFilter("all")}
-              label="All Tools"
-              count={CORE_TOOLS.length}
-            />
-            {TOOL_CATEGORIES.map((c) => {
-              const count = CORE_TOOLS.filter((t) => t.category === c.key).length;
-              if (count === 0) return null;
-              return (
+      {/* SINGLE-ROW STICKY NAVIGATION RAIL (Never wraps or eats vertical mobile space) */}
+      <section ref={stickyNavRef} className="w-full bg-background border-b border-hairline sticky top-0 z-40">
+        <div className="max-w-[1440px] mx-auto px-3 sm:px-6 md:px-8 lg:px-12 py-2.5">
+          <div className="flex items-center gap-2">
+            {/* Instant All-Categories Drawer Trigger */}
+            <button
+              type="button"
+              suppressHydrationWarning
+              onClick={() => setCategorySheetOpen((prev) => !prev)}
+              aria-expanded={categorySheetOpen}
+              aria-label="Browse all tool categories"
+              className={`shrink-0 inline-flex items-center gap-1.5 text-[12.5px] font-bold rounded-full px-3 py-1.5 border transition-all ${
+                categorySheetOpen
+                  ? "bg-black text-white border-black shadow-sm"
+                  : "bg-surface text-on-surface border-hairline hover:border-black"
+              }`}
+            >
+              <LayoutGrid className="w-3.5 h-3.5" strokeWidth={2.2} />
+              <span className="hidden sm:inline">Categories</span>
+              <span className="sm:hidden max-w-[100px] truncate">{activeCategoryLabel}</span>
+            </button>
+
+            <div className="w-px h-5 bg-hairline shrink-0" aria-hidden="true" />
+
+            {/* Desktop left chevron */}
+            {canScrollLeft && (
+              <button
+                type="button"
+                onClick={() => scrollRail("left")}
+                aria-label="Scroll categories left"
+                className="hidden md:flex shrink-0 w-7 h-7 items-center justify-center rounded-full bg-surface border border-hairline text-on-surface hover:border-black transition-colors shadow-xs"
+              >
+                <ChevronLeft className="w-4 h-4" />
+              </button>
+            )}
+
+            {/* Horizontally scrollable 1-line pill strip */}
+            <div className="relative flex-1 min-w-0">
+              <div
+                ref={railRef}
+                onScroll={syncRailArrows}
+                role="tablist"
+                aria-label="Tool categories"
+                className="flex flex-nowrap items-center gap-1.5 sm:gap-2 overflow-x-auto scrollbar-hide py-0.5 scroll-smooth"
+              >
                 <FilterChip
-                  key={c.key}
-                  active={filter === c.key}
-                  onClick={() => setFilter(c.key)}
-                  label={c.label}
-                  count={count}
+                  buttonRef={(el) => { chipRefs.current.all = el; }}
+                  active={!query && filter === "all"}
+                  onClick={() => handleSelectCategory("all")}
+                  label="All Tools"
+                  count={CORE_TOOLS.length}
                 />
-              );
-            })}
+                {TOOL_CATEGORIES.map((c) => {
+                  const count = categoryCounts[c.key] || 0;
+                  if (count === 0) return null;
+                  return (
+                    <FilterChip
+                      key={c.key}
+                      buttonRef={(el) => { chipRefs.current[c.key] = el; }}
+                      active={!query && filter === c.key}
+                      onClick={() => handleSelectCategory(c.key)}
+                      label={c.label}
+                      count={count}
+                    />
+                  );
+                })}
+              </div>
+            </div>
+
+            {/* Desktop right chevron */}
+            {canScrollRight && (
+              <button
+                type="button"
+                onClick={() => scrollRail("right")}
+                aria-label="Scroll categories right"
+                className="hidden md:flex shrink-0 w-7 h-7 items-center justify-center rounded-full bg-surface border border-hairline text-on-surface hover:border-black transition-colors shadow-xs"
+              >
+                <ChevronRight className="w-4 h-4" />
+              </button>
+            )}
+
+            {/* Sticky quick-search button when scrolled past hero search */}
+            {heroSearchHidden && (
+              <button
+                type="button"
+                onClick={() => {
+                  setStickySearchOpen((prev) => !prev);
+                  if (!stickySearchOpen) {
+                    requestAnimationFrame(() => stickySearchRef.current?.focus());
+                  }
+                }}
+                aria-label="Search tools"
+                aria-expanded={stickySearchOpen}
+                className={`shrink-0 inline-flex items-center gap-1.5 text-[12px] font-bold rounded-full px-3 py-1.5 border transition-all ${
+                  stickySearchOpen || query
+                    ? "bg-black text-white border-black"
+                    : "bg-surface text-on-surface border-hairline hover:border-black"
+                }`}
+              >
+                <Search className="w-3.5 h-3.5" strokeWidth={2.2} />
+                <span className="hidden sm:inline">{query ? "Searching" : "Search"}</span>
+              </button>
+            )}
           </div>
+
+          {/* Expandable compact sticky search row (only when scrolled & toggled) */}
+          {heroSearchHidden && stickySearchOpen && (
+            <div className="mt-2 flex items-center bg-surface border border-ink rounded-xl overflow-hidden shadow-sm">
+              <div className="pl-3 pr-2 py-2 flex items-center">
+                <Search className="w-4 h-4 text-on-surface-variant" />
+              </div>
+              <input
+                ref={stickySearchRef}
+                type="text"
+                aria-label="Quick search tools"
+                maxLength={100}
+                value={query}
+                onChange={(e) => setQuery(e.target.value)}
+                placeholder={`Search ${CORE_TOOLS.length}+ tools…`}
+                className="flex-1 bg-transparent border-none py-2 pr-2 text-sm font-medium text-ink placeholder:text-outline focus:outline-none focus:ring-0 min-w-0"
+              />
+              {query ? (
+                <button
+                  type="button"
+                  onClick={() => setQuery("")}
+                  className="px-3 py-2 text-xs font-bold text-on-surface-variant hover:text-on-surface shrink-0"
+                >
+                  Clear
+                </button>
+              ) : (
+                <button
+                  type="button"
+                  onClick={() => setStickySearchOpen(false)}
+                  aria-label="Close quick search"
+                  className="px-3 py-2 text-xs font-bold text-on-surface-variant hover:text-on-surface shrink-0"
+                >
+                  <X className="w-4 h-4" />
+                </button>
+              )}
+            </div>
+          )}
         </div>
       </section>
 
+      {/* ALL CATEGORIES DRAWER / POPOVER */}
+      {categorySheetOpen && (
+        <div
+          className="fixed inset-0 z-[80] bg-black/35 backdrop-blur-[2px] flex items-end sm:items-start sm:justify-center sm:pt-20 p-0 sm:p-4"
+          onClick={() => setCategorySheetOpen(false)}
+        >
+          <div
+            role="dialog"
+            aria-label="Choose tool category"
+            className="w-full sm:max-w-2xl bg-white rounded-t-[28px] sm:rounded-[24px] border border-hairline shadow-2xl p-5 pb-24 sm:pb-6 max-h-[80dvh] overflow-y-auto"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex items-center justify-between gap-3 mb-4">
+              <div className="flex items-center gap-2">
+                <SlidersHorizontal className="w-4 h-4 text-ink" />
+                <h2 className="text-[16px] font-bold text-on-surface">Browse Categories</h2>
+              </div>
+              <button
+                type="button"
+                onClick={() => setCategorySheetOpen(false)}
+                aria-label="Close categories"
+                className="w-8 h-8 rounded-full bg-surface-muted flex items-center justify-center text-on-surface-variant hover:text-on-surface"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
+              <button
+                type="button"
+                onClick={() => handleSelectCategory("all", true)}
+                className={`flex items-center justify-between gap-2 px-3.5 py-2.5 rounded-xl border text-left text-[13px] font-semibold transition-all ${
+                  filter === "all" && !query
+                    ? "bg-black text-white border-black shadow-xs"
+                    : "bg-surface-muted/60 text-on-surface border-hairline hover:border-black"
+                }`}
+              >
+                <span className="truncate">All Tools</span>
+                <span className={`text-[11px] font-bold ${filter === "all" && !query ? "text-white/75" : "text-on-surface-variant"}`}>
+                  {CORE_TOOLS.length}
+                </span>
+              </button>
+
+              {TOOL_CATEGORIES.map((c) => {
+                const count = categoryCounts[c.key] || 0;
+                if (count === 0) return null;
+                const active = filter === c.key && !query;
+                return (
+                  <button
+                    key={c.key}
+                    type="button"
+                    onClick={() => handleSelectCategory(c.key, true)}
+                    className={`flex items-center justify-between gap-2 px-3.5 py-2.5 rounded-xl border text-left text-[13px] font-semibold transition-all ${
+                      active
+                        ? "bg-black text-white border-black shadow-xs"
+                        : "bg-surface-muted/60 text-on-surface border-hairline hover:border-black"
+                    }`}
+                  >
+                    <span className="truncate">{c.label}</span>
+                    <span className={`text-[11px] font-bold shrink-0 ${active ? "text-white/75" : "text-on-surface-variant"}`}>
+                      {count}
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+        </div>
+      )}
+
       {/* TOOL GRID */}
-      <main className="w-full max-w-[1440px] mx-auto px-5 md:px-8 lg:px-12 py-12 md:py-16 flex-1">
+      <main className="w-full max-w-[1440px] mx-auto px-4 sm:px-6 md:px-8 lg:px-12 pt-5 pb-12 md:py-10 flex-1">
+        <div ref={gridTopRef} className="flex items-center justify-between gap-3 mb-4 text-[12.5px] text-on-surface-variant">
+          <div>
+            {query ? (
+              <span>
+                Showing <strong className="text-on-surface">{visibleTools.length}</strong> result{visibleTools.length === 1 ? "" : "s"} across all tools for &quot;{query.trim()}&quot;
+              </span>
+            ) : (
+              <span>
+                <strong className="text-on-surface">{activeCategoryLabel}</strong> · {visibleTools.length} tool{visibleTools.length === 1 ? "" : "s"}
+              </span>
+            )}
+          </div>
+          {(query || filter !== "all") && (
+            <button
+              type="button"
+              onClick={() => { setQuery(""); handleSelectCategory("all"); }}
+              className="font-semibold text-on-surface hover:underline shrink-0"
+            >
+              Reset filter
+            </button>
+          )}
+        </div>
+
         {visibleTools.length === 0 ? (
           <div className="card-brutalist p-10 text-center max-w-lg mx-auto">
             <div className="w-12 h-12 bg-surface-muted rounded-2xl flex items-center justify-center mx-auto mb-4 border-2 border-ink">
@@ -334,16 +655,16 @@ export default function ToolsLanding() {
               We couldn&apos;t find any tool matching &quot;{query}&quot;. Try another term like &quot;bg remover&quot;, &quot;merge&quot;, or &quot;sign&quot;.
             </p>
             <button
-              onClick={() => { setQuery(""); setFilter("all"); }}
+              onClick={() => { setQuery(""); handleSelectCategory("all"); }}
               className="px-4 py-2 bg-ink text-white rounded-xl text-xs font-bold shadow hover:opacity-90"
             >
               Clear Search & Show All Tools
             </button>
           </div>
         ) : (
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-5">
-            {visibleTools.map((tool, i) => (
-              <ToolCard key={tool.slug} tool={tool} index={i} />
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4 sm:gap-5">
+            {visibleTools.map((tool) => (
+              <ToolCard key={tool.slug} tool={tool} />
             ))}
           </div>
         )}
@@ -389,13 +710,23 @@ export default function ToolsLanding() {
 }
 
 function FilterChip({
-  active, onClick, label, count,
-}: { active: boolean; onClick: () => void; label: string; count?: number }) {
+  active, onClick, label, count, buttonRef,
+}: {
+  active: boolean;
+  onClick: () => void;
+  label: string;
+  count?: number;
+  buttonRef?: (el: HTMLButtonElement | null) => void;
+}) {
   return (
     <button
+      ref={buttonRef}
+      type="button"
+      role="tab"
+      aria-selected={active}
       suppressHydrationWarning
       onClick={onClick}
-      className={`shrink-0 inline-flex items-center text-[12.5px] font-bold rounded-full px-3.5 py-1.5 transition-all ${
+      className={`shrink-0 inline-flex items-center text-[12.5px] font-bold rounded-full px-3.5 py-1.5 transition-all whitespace-nowrap ${
         active
           ? "bg-black text-white shadow-sm"
           : "bg-surface border border-hairline text-on-surface hover:border-black hover:bg-surface-container"
@@ -411,18 +742,15 @@ function FilterChip({
   );
 }
 
-function ToolCard({ tool, index }: { tool: PdfTool; index: number }) {
+function ToolCard({ tool }: { tool: PdfTool }) {
   const router = useRouter();
   const isReady = tool.phase === "ready";
   const Icon = tool.icon;
   const style3D = TOOL_3D_STYLES[tool.slug] || CATEGORY_3D_STYLES[tool.category] || DEFAULT_3D_STYLE;
 
   const inner = (
-    <motion.div
-      initial={{ opacity: 0, y: 12 }}
-      animate={{ opacity: 1, y: 0 }}
-      transition={{ duration: 0.25, delay: Math.min(index * 0.02, 0.35), ease: "easeOut" }}
-      className={`h-full card-brutalist p-5 flex flex-col gap-4 group relative overflow-hidden transition-all duration-300 ${
+    <div
+      className={`h-full card-brutalist p-4 sm:p-5 flex flex-col gap-3.5 sm:gap-4 group relative overflow-hidden transition-all duration-200 ${
         isReady ? "hover:border-black hover:shadow-xl hover:-translate-y-1" : "opacity-80"
       }`}
     >
@@ -483,7 +811,7 @@ function ToolCard({ tool, index }: { tool: PdfTool; index: number }) {
           )}
         </span>
       </div>
-    </motion.div>
+    </div>
   );
 
   if (!isReady) {

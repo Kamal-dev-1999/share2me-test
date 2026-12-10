@@ -137,6 +137,18 @@ export default function Home() {
   const ctaVisualRef = useRef<HTMLDivElement>(null);
   const [heroOffscreen, setHeroOffscreen] = useState(false);
   const [ctaOffscreen, setCtaOffscreen] = useState(false);
+  const [isScrolled, setIsScrolled] = useState(false);
+
+  // Switch top nav to transparent glass once the user starts scrolling.
+  useEffect(() => {
+    const onScroll = () => {
+      const next = window.scrollY > 8;
+      setIsScrolled((prev) => (prev === next ? prev : next));
+    };
+    onScroll();
+    window.addEventListener("scroll", onScroll, { passive: true });
+    return () => window.removeEventListener("scroll", onScroll);
+  }, []);
 
   // Pause decorative floating CSS keyframes while scrolled well outside the viewport
   // so mobile/laptop GPUs stay completely idle when reading other sections.
@@ -198,7 +210,9 @@ export default function Home() {
       <a href="#main-content" className={styles.skipLink}>
         Skip to content
       </a>
-      <header className={styles.header}>
+      <header
+        className={`${styles.header} ${isScrolled ? styles.headerScrolled : ""}`}
+      >
         <Brand />
         <nav className={styles.navigation} aria-label="Explore Share2Me">
           <a href="#how-it-works">How it works</a>
@@ -251,9 +265,56 @@ export default function Home() {
               <Link className={styles.primaryButton} href="/p2p?mode=send">
                 <Zap size={18} /> Send a file
               </Link>
-              <a className={styles.secondaryButton} href="#receive">
-                I have a share code
-              </a>
+            </div>
+            <div
+              id="receive"
+              className={styles.receiveBar}
+              role="region"
+              aria-labelledby="receive-title"
+            >
+              <div className={styles.receiveIntro}>
+                <span className={styles.receiveIcon}>
+                  <Inbox size={19} />
+                </span>
+                <div>
+                  <h2 id="receive-title">Got a share code?</h2>
+                  <p>Your next file is one connection away.</p>
+                </div>
+              </div>
+              <form className={styles.codeForm} onSubmit={openPortal}>
+                <label htmlFor="share-code" className={styles.srOnly}>
+                  Share code
+                </label>
+                <input
+                  id="share-code"
+                  value={code}
+                  onChange={(event) => {
+                    setCode(event.target.value);
+                    setError("");
+                  }}
+                  placeholder="Enter your share code"
+                  maxLength={8}
+                  autoComplete="off"
+                  spellCheck={false}
+                  aria-invalid={!!error}
+                  aria-describedby={error ? "code-error" : undefined}
+                />
+                <button type="submit" disabled={busy}>
+                  {busy ? (
+                    <>
+                      <LoaderCircle size={17} className={styles.spinner} />{" "}
+                      Connecting
+                    </>
+                  ) : (
+                    "Connect"
+                  )}
+                </button>
+              </form>
+              {error && (
+                <p id="code-error" role="alert" className={styles.formError}>
+                  {error}
+                </p>
+              )}
             </div>
             <p className={styles.microcopy}>
               <Check size={15} /> No sign-up <span /> No installation <span />{" "}
@@ -307,56 +368,6 @@ export default function Home() {
               </div>
             </div>
           </div>
-        </section>
-
-        <section
-          id="receive"
-          className={`${styles.receiveBar} ${error ? styles.receiveBarWithError : ""}`}
-          aria-labelledby="receive-title"
-        >
-          <div className={styles.receiveIntro}>
-            <span className={styles.receiveIcon}>
-              <Inbox size={23} />
-            </span>
-            <div>
-              <h2 id="receive-title">Got a share code?</h2>
-              <p>Your next file is one connection away.</p>
-            </div>
-          </div>
-          <form className={styles.codeForm} onSubmit={openPortal}>
-            <label htmlFor="share-code" className={styles.srOnly}>
-              Share code
-            </label>
-            <input
-              id="share-code"
-              value={code}
-              onChange={(event) => {
-                setCode(event.target.value);
-                setError("");
-              }}
-              placeholder="Enter your share code"
-              maxLength={8}
-              autoComplete="off"
-              spellCheck={false}
-              aria-invalid={!!error}
-              aria-describedby={error ? "code-error" : undefined}
-            />
-            <button type="submit" disabled={busy}>
-              {busy ? (
-                <>
-                  <LoaderCircle size={17} className={styles.spinner} />{" "}
-                  Connecting
-                </>
-              ) : (
-                "Connect"
-              )}
-            </button>
-            {error && (
-              <p id="code-error" role="alert" className={styles.formError}>
-                {error}
-              </p>
-            )}
-          </form>
         </section>
 
         <div className={styles.trustStrip}>
