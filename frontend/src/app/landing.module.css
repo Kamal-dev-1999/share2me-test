@@ -4,7 +4,7 @@
   --purple: #7850bb;
   position: relative;
   isolation: isolate;
-  overflow: hidden;
+  overflow-x: clip;
   background:
     radial-gradient(ellipse 650px 550px at 90% 8%, #d8c6f5a6, transparent 75%),
     radial-gradient(ellipse 480px 650px at 0% 24%, #f2cee399, transparent 75%),
@@ -58,18 +58,6 @@
   font-weight: 600;
   letter-spacing: -0.7px;
   line-height: 1.25;
-}
-.topGlow {
-  position: absolute;
-  z-index: -1;
-  top: 0;
-  left: 0;
-  width: 100%;
-  height: 950px;
-  background:
-    radial-gradient(ellipse at 80% 28%, #dbcdf5aa, transparent 49%),
-    radial-gradient(ellipse at 0% 30%, #f2dfe988, transparent 45%);
-  pointer-events: none;
 }
 .header,
 .hero,
@@ -251,12 +239,12 @@
 }
 .artWash {
   position: absolute;
-  inset: 4%;
+  inset: 2%;
   border-radius: 50%;
   background:
-    radial-gradient(ellipse at 40% 25%, #e4d3f9, transparent 68%),
-    radial-gradient(ellipse at 70% 80%, #f6ddbd, transparent 70%);
-  filter: blur(12px);
+    radial-gradient(circle at 40% 25%, #e4d3f9de 0%, #e4d3f966 36%, transparent 72%),
+    radial-gradient(circle at 70% 80%, #f6ddbdde 0%, #f6ddbd66 36%, transparent 72%);
+  pointer-events: none;
 }
 .orbitOuter,
 .orbitInner {
@@ -281,15 +269,11 @@
   background: linear-gradient(135deg, #1a1a2e, #16213e);
   border-radius: 31px;
   box-shadow:
-    0 25px 50px rgba(0, 0, 0, 0.25),
-    0 0 30px rgba(125, 74, 194, 0.15),
-    inset 0 2px 2px rgba(255, 255, 255, 0.15),
-    inset 0 -1px 0 rgba(255, 255, 255, 0.05);
-  backdrop-filter: blur(4px);
-  -webkit-backdrop-filter: blur(4px);
+    0 22px 42px rgba(49, 25, 77, 0.22),
+    inset 0 2px 2px rgba(255, 255, 255, 0.15);
   z-index: 2;
-  transition: transform 0.3s ease, box-shadow 0.3s ease;
-  will-change: transform, box-shadow;
+  transition: transform 0.25s ease;
+  will-change: transform;
 }
 .logoCore img {
   width: 100%;
@@ -299,10 +283,6 @@
 }
 .logoCore:hover {
   transform: translate(-50%, -50%) rotate(-7deg) scale(1.03);
-  box-shadow:
-    0 35px 60px rgba(0, 0, 0, 0.32),
-    0 0 40px rgba(125, 74, 194, 0.25),
-    inset 0 2px 2px rgba(255, 255, 255, 0.18);
 }
 .filePosition {
   position: absolute;
@@ -331,7 +311,10 @@
   border: 1px solid #ffffff80;
   animation: floatTile 6s ease-in-out infinite;
   animation-delay: var(--delay);
-  transform: rotate(var(--tilt));
+  transform: translate3d(0, 0, 0) rotate(var(--tilt));
+  will-change: transform;
+  backface-visibility: hidden;
+  contain: layout style paint;
 }
 .fileTile span {
   font-size: 10px;
@@ -370,10 +353,9 @@
   display: flex;
   align-items: center;
   gap: 11px;
-  background: #ffffffb0;
+  background: #ffffffeb;
   border: 1px solid white;
-  box-shadow: 0 10px 35px #5e387d0b;
-  backdrop-filter: blur(16px);
+  box-shadow: 0 10px 28px #5e387d14;
   padding: 13px 17px;
   border-radius: 16px;
   transform: rotate(-4deg);
@@ -484,7 +466,7 @@
   max-width: 100%;
   padding-top: 3px;
 }
-.receiveBar:has(.formError) {
+.receiveBarWithError {
   padding-bottom: 48px;
 }
 .trustStrip {
@@ -816,6 +798,8 @@
   display: grid;
   grid-template-columns: 1fr 1.4fr;
   gap: 80px;
+  content-visibility: auto;
+  contain-intrinsic-size: auto 460px;
 }
 .faqSection h2 {
   margin-top: 17px;
@@ -868,8 +852,8 @@
   border: 1px solid rgba(255, 255, 255, 0.55);
   border-radius: 26px;
   margin-bottom: 58px;
-  backdrop-filter: blur(4px) saturate(115%);
-  -webkit-backdrop-filter: blur(4px) saturate(115%);
+  content-visibility: auto;
+  contain-intrinsic-size: auto 420px;
 }
 .finalCta .eyebrow {
   justify-content: center;
@@ -961,14 +945,15 @@
 @keyframes floatTile {
   0%,
   100% {
-    transform: translateY(0) rotate(var(--tilt));
+    transform: translate3d(0, 0, 0) rotate(var(--tilt));
   }
   50% {
-    transform: translateY(-9px) rotate(var(--tilt));
+    transform: translate3d(0, -9px, 0) rotate(var(--tilt));
   }
 }
 /* Frosted surfaces share a light-catching rim and a restrained depth shadow.
-   The page gradients remain visible through each translucent material. */
+   Translucent layered gradients match frosted depth over pastel canvases without
+   expensive per-frame GPU backdrop readbacks. */
 .header,
 .receiveBar,
 .stepVisual,
@@ -976,24 +961,18 @@
 .toolsCard,
 .shopCard,
 .finalCta {
-  border: 1px solid rgba(255, 255, 255, 0.7);
+  border: 1px solid rgba(255, 255, 255, 0.72);
   box-shadow:
     inset 0 1px 0 rgba(255, 255, 255, 0.88),
-    inset 0 -1px 0 rgba(255, 255, 255, 0.32),
-    0 10px 26px rgba(75, 49, 104, 0.04),
-    0 2px 4px rgba(0, 0, 0, 0.018);
+    0 8px 22px rgba(75, 49, 104, 0.045);
 }
 .glass-effect {
-  background: linear-gradient(135deg, rgba(255, 255, 255, 0.92), rgba(255, 255, 255, 0.7));
+  background: linear-gradient(135deg, rgba(255, 255, 255, 0.92), rgba(255, 255, 255, 0.74));
   border: 1px solid rgba(255, 255, 255, 0.6);
   border-radius: 1.25rem;
-  backdrop-filter: blur(12px) saturate(125%);
-  -webkit-backdrop-filter: blur(12px) saturate(125%);
   box-shadow:
     inset 0 1px 0 rgba(255, 255, 255, 0.95),
-    inset 0 -1px 0 rgba(255, 255, 255, 0.4),
-    0 8px 28px rgba(75, 49, 104, 0.05),
-    0 2px 4px rgba(0, 0, 0, 0.02);
+    0 8px 24px rgba(75, 49, 104, 0.05);
 }
 .glow-pulse {
   position: relative;
@@ -1014,27 +993,23 @@
   50% { opacity: 0.25; }
 }
 .card-hover {
-  transition: transform 0.3s cubic-bezier(0.175, 0.885, 0.32, 1.275), box-shadow 0.3s ease, border-color 0.3s ease;
+  transition: transform 0.24s cubic-bezier(0.22, 1, 0.36, 1), border-color 0.24s ease;
 }
 .card-hover:hover {
-  transform: translateY(-4px);
+  transform: translate3d(0, -4px, 0);
   border-color: rgba(255, 255, 255, 0.95);
   box-shadow:
     inset 0 1px 0 rgba(255, 255, 255, 0.9),
-    0 12px 28px rgba(78, 50, 108, 0.08),
-    0 2px 4px rgba(0, 0, 0, 0.02);
+    0 12px 26px rgba(78, 50, 108, 0.07);
 }
 .header {
   height: 86px;
   margin-top: 24px;
   padding-inline: 24px;
   border-radius: 24px;
-  background: linear-gradient(120deg, #ffffffd4, #ffffffa4);
-  border: 1px solid rgba(255, 255, 255, 0.55);
-  backdrop-filter: blur(6px) saturate(120%);
-  -webkit-backdrop-filter: blur(6px) saturate(120%);
-  transition: box-shadow 0.3s ease, backdrop-filter 0.3s ease;
-  will-change: box-shadow, backdrop-filter;
+  background: linear-gradient(120deg, rgba(255, 255, 255, 0.9), rgba(255, 255, 255, 0.72));
+  border: 1px solid rgba(255, 255, 255, 0.65);
+  transition: box-shadow 0.24s ease;
 }
 .header:hover {
   box-shadow:
@@ -1042,10 +1017,8 @@
     inset 0 1px 0 rgba(255, 255, 255, 0.9);
 }
 .receiveBar {
-  background: linear-gradient(120deg, #ffffffc4, #ffffff94);
-  border: 1px solid rgba(255, 255, 255, 0.5);
-  backdrop-filter: blur(6px) saturate(115%);
-  -webkit-backdrop-filter: blur(6px) saturate(115%);
+  background: linear-gradient(120deg, rgba(255, 255, 255, 0.88), rgba(255, 255, 255, 0.68));
+  border: 1px solid rgba(255, 255, 255, 0.62);
 }
 .pickVisual,
 .portalCard,
@@ -1078,14 +1051,12 @@
 }
 .portalPreview,
 .transferNote {
-  background: linear-gradient(135deg, #ffffffc9, #ffffff80);
-  -webkit-backdrop-filter: blur(10px);
-  backdrop-filter: blur(10px);
-  box-shadow: inset 0 1px 0 #fff, 0 12px 28px #6242800a;
+  background: linear-gradient(135deg, rgba(255, 255, 255, 0.92), rgba(255, 255, 255, 0.74));
+  box-shadow: inset 0 1px 0 #fff, 0 10px 24px #62428010;
 }
 .orbitOuter {
   background: linear-gradient(135deg, #ffffff38, #ffffff08);
-  box-shadow: inset 0 1px 0 #ffffffd9, 0 18px 55px #7151940b;
+  box-shadow: inset 0 1px 0 #ffffffd9, 0 14px 40px #7151940b;
 }
 /* Layered positioning for internal elements */
 .receiveBar,
@@ -1108,25 +1079,20 @@
 .portalCard,
 .toolsCard,
 .shopCard {
-  transition: transform 280ms cubic-bezier(0.175, 0.885, 0.32, 1.275), box-shadow 280ms cubic-bezier(0.175, 0.885, 0.32, 1.275), border-color 280ms ease;
-  will-change: transform, box-shadow, border-color;
+  transition: transform 240ms cubic-bezier(0.22, 1, 0.36, 1), border-color 240ms ease;
 }
 .step:hover .stepVisual,
 .portalCard:hover,
 .toolsCard:hover,
 .shopCard:hover {
-  transform: translateY(-4px);
+  transform: translate3d(0, -4px, 0);
   border-color: rgba(255, 255, 255, 0.95);
-  box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.85),
-    0 8px 20px rgba(78, 50, 108, 0.05),
-    0 2px 4px rgba(0, 0, 0, 0.015);
 }
 .fileTile {
   box-shadow:
-    0 16px 26px color-mix(in srgb, var(--tile-color), transparent 73%),
-    inset 0 1px 1px rgba(255, 255, 255, 0.9),
-    inset 0 -5px 9px rgba(27, 15, 48, 0.16);
+    0 14px 22px color-mix(in srgb, var(--tile-color), transparent 75%),
+    inset 0 1px 1px rgba(255, 255, 255, 0.88),
+    inset 0 -4px 8px rgba(27, 15, 48, 0.14);
 }
 .logoCore {
   box-shadow:
@@ -1138,17 +1104,6 @@
 }
 .primaryButton:hover {
   box-shadow: 0 14px 28px rgba(41, 27, 61, 0.25), inset 0 1px 0 rgba(255, 255, 255, 0.28);
-}
-@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
-  .header,
-  .receiveBar { background: #f7f3fb; }
-  .pickVisual,
-  .portalCard,
-  .finalCta { background: #eee7f7; }
-  .codeVisual,
-  .toolsCard { background: #e9efe8; }
-  .deviceVisual,
-  .shopCard { background: #f4eae0; }
 }
 @media (max-width: 760px) {
   .header {
@@ -1372,7 +1327,7 @@
     font-size: 11px;
     line-height: 1.4;
   }
-  .receiveBar:has(.formError) {
+  .receiveBarWithError {
     padding-bottom: 58px;
   }
   .trustStrip {
@@ -1574,7 +1529,7 @@
   .codeForm {
     flex-wrap: wrap;
   }
-  .receiveBar:has(.formError) {
+  .receiveBarWithError {
     padding-bottom: 23px;
   }
 }
@@ -1654,7 +1609,6 @@
     linear-gradient(145deg, #9a6be859, #d9b7fa17 70%);
   box-shadow:
     0 0 0 28px #ffffff0b,
-    0 0 0 58px #ffffff08,
     inset 0 1px 0 #ffffff70;
 }
 .ctaOrbit {
@@ -1697,6 +1651,9 @@
   font-size: 11px;
   font-weight: 600;
   white-space: nowrap;
+  will-change: transform;
+  backface-visibility: hidden;
+  contain: layout style paint;
 }
 .ctaFileCardPdf {
   top: 25%;
@@ -1735,15 +1692,18 @@
   border: 1px solid #ffffff40;
   border-radius: 99px;
   color: #f0e8fa;
-  background: #ffffff12;
+  background: rgba(255, 255, 255, 0.14);
   font-size: 10px;
   font-weight: 600;
   letter-spacing: 0.2px;
-  backdrop-filter: blur(8px);
+}
+.pausedAnimation .fileTile,
+.pausedAnimation .ctaFileCard {
+  animation-play-state: paused;
 }
 @keyframes ctaFloat {
-  0%, 100% { transform: translateY(0) rotate(-2deg); }
-  50% { transform: translateY(-7px) rotate(1deg); }
+  0%, 100% { transform: translate3d(0, 0, 0) rotate(-2deg); }
+  50% { transform: translate3d(0, -7px, 0) rotate(1deg); }
 }
 @media (max-width: 760px) {
   .finalCta {

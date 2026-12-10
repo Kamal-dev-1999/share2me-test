@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, type CSSProperties, type FormEvent } from "react";
+import { useEffect, useRef, useState, type CSSProperties, type FormEvent } from "react";
 import Link from "next/link";
 import Image from "next/image";
 import { useRouter } from "next/navigation";
@@ -133,6 +133,31 @@ export default function Home() {
   const [code, setCode] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  const heroArtRef = useRef<HTMLDivElement>(null);
+  const ctaVisualRef = useRef<HTMLDivElement>(null);
+  const [heroOffscreen, setHeroOffscreen] = useState(false);
+  const [ctaOffscreen, setCtaOffscreen] = useState(false);
+
+  // Pause decorative floating CSS keyframes while scrolled well outside the viewport
+  // so mobile/laptop GPUs stay completely idle when reading other sections.
+  useEffect(() => {
+    if (typeof IntersectionObserver === "undefined") return;
+    const observer = new IntersectionObserver(
+      (entries) => {
+        for (const entry of entries) {
+          if (entry.target === heroArtRef.current) {
+            setHeroOffscreen(!entry.isIntersecting);
+          } else if (entry.target === ctaVisualRef.current) {
+            setCtaOffscreen(!entry.isIntersecting);
+          }
+        }
+      },
+      { rootMargin: "200px 0px" },
+    );
+    if (heroArtRef.current) observer.observe(heroArtRef.current);
+    if (ctaVisualRef.current) observer.observe(ctaVisualRef.current);
+    return () => observer.disconnect();
+  }, []);
 
   async function openPortal(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -173,7 +198,6 @@ export default function Home() {
       <a href="#main-content" className={styles.skipLink}>
         Skip to content
       </a>
-      <div className={styles.topGlow} aria-hidden="true" />
       <header className={styles.header}>
         <Brand />
         <nav className={styles.navigation} aria-label="Explore Share2Me">
@@ -237,7 +261,8 @@ export default function Home() {
             </p>
           </div>
           <div
-            className={styles.heroArt}
+            ref={heroArtRef}
+            className={`${styles.heroArt} ${heroOffscreen ? styles.pausedAnimation : ""}`}
             role="img"
             aria-label="Documents, photos, and videos orbit the Share2Me logo, illustrating direct sharing between devices"
           >
@@ -286,7 +311,7 @@ export default function Home() {
 
         <section
           id="receive"
-          className={styles.receiveBar}
+          className={`${styles.receiveBar} ${error ? styles.receiveBarWithError : ""}`}
           aria-labelledby="receive-title"
         >
           <div className={styles.receiveIntro}>
@@ -567,7 +592,11 @@ export default function Home() {
               <ShieldCheck size={15} /> Private by design. Ready in seconds.
             </span>
           </div>
-          <div className={styles.ctaVisual} aria-hidden="true">
+          <div
+            ref={ctaVisualRef}
+            className={`${styles.ctaVisual} ${ctaOffscreen ? styles.pausedAnimation : ""}`}
+            aria-hidden="true"
+          >
             <div className={styles.ctaOrb} />
             <div className={styles.ctaOrbit} />
             <div className={styles.ctaCenter}>

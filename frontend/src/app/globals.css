@@ -105,6 +105,19 @@
     background-repeat: no-repeat;
   }
 
+  /* Home paints its own full-viewport pastel canvas (#home-root). Skip painting the
+     hidden fixed-attachment multi-gradient & optimizeLegibility behind it so scrolling
+     never triggers full-frame fixed-backdrop re-sampling on /. */
+  html:has(#home-root) {
+    background-color: #f4eff9;
+  }
+  body:has(#home-root) {
+    background-image: none;
+    background-color: #f4eff9;
+    background-attachment: scroll;
+    text-rendering: auto;
+  }
+
   /* When the fixed left rail is present (every page except home, which
      embeds the rail inside its glass panel), shift content right so the
      floating 64px pill never overlaps it. */

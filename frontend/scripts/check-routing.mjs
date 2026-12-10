@@ -104,8 +104,8 @@ assert.ok(
 
 const homePage = readSrc("app/page.tsx");
 assert.ok(
-  homePage.includes("<ToolDiscovery"),
-  "The homepage must surface a rotating tool",
+  homePage.includes('href="/tools"'),
+  "The homepage must link cleanly to /tools",
 );
 
 const sideRail = readSrc("components/SideRail.tsx");
